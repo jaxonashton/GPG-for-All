@@ -45,8 +45,8 @@ Gmail is a trademark of Google LLC. iCloud is a trademark of Apple Inc. This ext
 |---|---|
 | Category | Communication |
 | Language | English |
-| Homepage URL | https://jaxonashton.github.io/apps/gpg-for-gmail/ |
-| Support URL | https://jaxonashton.github.io/apps/contact/ |
+| Homepage URL | https://jfmedia.app/gpg-for-gmail/ |
+| Support URL | https://jfmedia.app/contact/ |
 | Mature content | No |
 
 **Images**
@@ -100,7 +100,7 @@ These are the sites that show iCloud Mail. Access is requested only when the use
 
 Read the three statements about selling, transferring and using data before you tick them. They match how the extension works today: data isn't sold or transferred, isn't used for anything beyond decrypting, and isn't used for credit or lending decisions.
 
-**Privacy policy URL:** https://jaxonashton.github.io/apps/privacy/
+**Privacy policy URL:** https://jfmedia.app/privacy/
 
 ## Test instructions for reviewers
 

@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://jaxonashton.github.io/apps/gpg-for-gmail/"><img src="https://jaxonashton.github.io/apps/gpg-for-gmail/img/icon.png" alt="GPG for Gmail icon" width="128" height="128"></a>
+  <a href="https://jfmedia.app/gpg-for-gmail/"><img src="https://jfmedia.app/gpg-for-gmail/img/icon.png" alt="GPG for Gmail icon" width="128" height="128"></a>
 </p>
 
 <h1 align="center">GPG for Gmail</h1>
 
 <p align="center">
   Browser extension for Chrome, Firefox and Safari that decrypts PGP-encrypted messages in Gmail and iCloud Mail.<br>
-  <a href="https://jaxonashton.github.io/apps/gpg-for-gmail/">Website</a> ·
+  <a href="https://jfmedia.app/gpg-for-gmail/">Website</a> ·
   <a href="https://github.com/jaxonashton/GPG-for-Gmail/releases/latest">Download for Safari</a> ·
   <a href="https://chromewebstore.google.com/detail/gpg-for-gmail/bjifnfneiohpgcjndhiomgjehfpllfhn">Add to Chrome</a> ·
   <a href="https://addons.mozilla.org/addon/gpg-for-gmail/">Add to Firefox</a> ·
@@ -185,7 +185,7 @@ After changing code, run `npm run safari` again to update the app, then reload t
 
 ### Changelog
 
-[CHANGELOG.md](CHANGELOG.md) and the [changelog page](https://jaxonashton.github.io/apps/gpg-for-gmail/changelog) update after every push to `master`. To list a change, add a line to the commit message:
+[CHANGELOG.md](CHANGELOG.md) and the [changelog page](https://jfmedia.app/gpg-for-gmail/changelog) update after every push to `master`. To list a change, add a line to the commit message:
 
 ```text
 Changelog-New: Dark mode for the settings page.
@@ -206,7 +206,7 @@ The original 2015 code in [legacy/](legacy/) is by Keyvan Fatehi and was publish
 
 ## Report a problem
 
-[Open an issue](https://github.com/jaxonashton/GPG-for-Gmail/issues/new/choose) to report a bug or suggest a feature. Issues are public, so never post a private key, passphrase or decrypted email. For anything private, including security problems, use the [contact page](https://jaxonashton.github.io/apps/contact/). See also the [privacy policy](https://jaxonashton.github.io/apps/privacy/).
+[Open an issue](https://github.com/jaxonashton/GPG-for-Gmail/issues/new/choose) to report a bug or suggest a feature. Issues are public, so never post a private key, passphrase or decrypted email. For anything private, including security problems, use the [contact page](https://jfmedia.app/contact/). See also the [privacy policy](https://jfmedia.app/privacy/).
 
 ## Trademarks
 
