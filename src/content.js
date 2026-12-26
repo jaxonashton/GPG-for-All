@@ -1,4 +1,4 @@
-// Runs on mail.google.com and www.icloud.com. Adds a floating "Decrypt" button.
+// Runs on mail.google.com, www.icloud.com and outlook.live.com. Adds a floating "Decrypt" button.
 // When clicked, it finds PGP messages on the page, asks the background to
 // decrypt them, and shows the plaintext in place of the ciphertext.
 //
@@ -16,7 +16,8 @@ import { extractPGP, BEGIN_MARKER, END_MARKER } from './pgp-blocks.js';
 
 const HOST_ID = 'gpgmail-ui-host';
 const DONE_ATTR = 'data-gpgmail-decrypted';
-const IS_GMAIL = location.hostname === 'mail.google.com'; // otherwise iCloud
+const IS_GMAIL = location.hostname === 'mail.google.com';
+const IS_OUTLOOK = Boolean(globalThis.__OUTLOOK__) && location.hostname === 'outlook.live.com';
 const IS_TOP = window === window.top;
 
 const host = document.createElement('div');
@@ -64,6 +65,9 @@ shadow.innerHTML = `
   <button class="fab compose" type="button" hidden>🔒 Encrypt / Sign</button>
   <button class="fab decrypt" type="button" hidden>🔓 Decrypt</button>
 `;
+// Keys typed in our boxes must not reach the page: Outlook and others treat
+// single letters as shortcuts, and can't tell that someone is typing.
+for (const type of ['keydown', 'keypress', 'keyup']) shadow.addEventListener(type, (e) => e.stopPropagation());
 const fab = shadow.querySelector('.fab.decrypt');
 const composeFab = shadow.querySelector('.fab.compose');
 fab.addEventListener('click', () => {
@@ -77,20 +81,20 @@ composeFab.addEventListener('click', () => protectCompose().catch((err) => showM
 function mount() {
   if (!document.getElementById(HOST_ID)) document.body.appendChild(host);
 }
-// Both sites rebuild large parts of the page; put the button back if it is removed.
+// The sites rebuild large parts of the page; put the button back if it is removed.
 let isOn = false; // people choose their email services in settings
 if (IS_GMAIL) {
   watchService('gmail', (on) => { isOn = on; fab.hidden = !on; });
   mount();
   new MutationObserver(mount).observe(document.body, { childList: true });
 } else if (IS_TOP) {
-  // www.icloud.com is also Photos, Notes and the rest, and switches between
-  // them without loading a new page.
+  // www.icloud.com is also Photos, Notes and the rest, and outlook.live.com has a
+  // calendar and contacts. Both switch between them without loading a new page.
   const update = () => {
     mount();
     fab.hidden = !isOn || !/^\/([a-z]{2}-[a-z]{2}\/)?mail(\/|$)/.test(location.pathname);
   };
-  watchService('icloud', (on) => { isOn = on; update(); });
+  watchService(IS_OUTLOOK ? 'outlook' : 'icloud', (on) => { isOn = on; update(); });
   setInterval(update, 1000);
 }
 
@@ -361,7 +365,8 @@ async function decryptPage() {
   const attachments = globalThis.__MIME__ ? findMimeAttachments() : [];
   frameQueue.length = 0;
   const inFrames = !IS_GMAIL && (await send({ type: 'askFrames' })).found;
-  const seeMore = IS_GMAIL ? '' : ' If part of the email is folded away, click See More first.';
+  const seeMore = IS_GMAIL ? '' : IS_OUTLOOK ? ' If part of the email is folded away, open it first.'
+    : ' If part of the email is folded away, click See More first.';
   if (!globalThis.__MIME__ && elements.length === 0 && !inFrames) {
     await showMessage('Nothing to decrypt', `Open an email that contains a PGP message, then click Decrypt.${seeMore}`);
     return;

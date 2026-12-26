@@ -1,4 +1,4 @@
-// Mock iCloud and Gmail pages, shared by the Chrome and Firefox tests.
+// Mock iCloud, Gmail and Outlook.com pages, shared by the Chrome and Firefox tests.
 import * as openpgp from 'openpgp';
 
 export const PASS = 'test-pass-1';
@@ -47,6 +47,9 @@ const pages = {
   '/real-mime-app': '<!doctype html><body>List<iframe sandbox="allow-same-origin allow-scripts" src="https://www-mail.icloud-sandbox.com/mime-message" width=800 height=400></iframe>',
   '/mime-message': '<!doctype html><body><p>...</p><div><img><div>version.asc</div><div>12 bytes</div></div><div><img><div>encrypted.asc</div><div>2 KB</div></div>',
   '/plain': '<!doctype html><body>Just a normal email',
+  // A guess at Outlook.com: the email is in the page itself, beside a list, and
+  // single letters are shortcuts unless typed into one of the page's own fields.
+  '/outlook': `<!doctype html><body><div role="listbox">-----BEGIN PGP MESSAGE----- hQEM</div><div role="document" aria-label="Message body">${email}</div>`,
 };
 export const CSP = "require-trusted-types-for 'script'; trusted-types 'none'; script-src 'none'; object-src 'none'";
 

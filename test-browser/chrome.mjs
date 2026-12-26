@@ -1,7 +1,8 @@
 // Runs build/chromium in a hidden Chrome with a throwaway profile, against a
-// mock www.icloud.com and mail.google.com. The real pages may be laid out differently.
+// mock www.icloud.com, mail.google.com and outlook.live.com. The real pages may be laid out differently.
 //   npm run chromium && npm run test:chrome
 //   npm run chromium:mime && MIME=1 npm run test:chrome   (with PGP/MIME reading on)
+//   npm run chromium:outlook && OUTLOOK=1 npm run test:chrome   (with Outlook.com on)
 import { spawn } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,7 +12,9 @@ import { CSP, EVIL, HOST_ID, PASS, corsFor, me, pageFor, redirectFor, sealed } f
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
 const MIME = process.env.MIME === '1';
-const BUILD = `build/chromium${MIME ? '-mime' : ''}`;
+const OUTLOOK = process.env.OUTLOOK === '1';
+const BUILD = `build/chromium${MIME ? '-mime' : ''}${OUTLOOK ? '-outlook' : ''}`;
+const offByDefault = OUTLOOK ? ',outlook:false' : '';
 
 const profile = mkdtempSync(join(tmpdir(), 'gpgmail-'));
 const chrome = spawn(CHROME, ['--headless=new', '--no-first-run', `--user-data-dir=${profile}`, '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', '--use-mock-keychain', 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
@@ -123,7 +126,7 @@ try {
   const warnings = await options.evaluate(`chrome.management.getPermissionWarningsByManifest(${JSON.stringify(built)})`);
   check('installing or updating only asks for Gmail', warnings.length === 1 && warnings[0].includes('mail.google.com'), JSON.stringify(warnings));
   const ticked = () => options.evaluate("[...document.querySelectorAll('#services input')].map((b) => `${b.name}:${b.checked}`).join()");
-  check('Gmail starts on and iCloud Mail off', (await until('services', ticked)) === 'gmail:true,icloud:false', await ticked());
+  check('Gmail starts on and iCloud Mail off', (await until('services', ticked)) === `gmail:true,icloud:false${offByDefault}`, await ticked());
   const tick = (name) => cdp('Runtime.evaluate', { expression: `document.querySelector('#services input[name=${name}]').click()`, userGesture: true }, options.sessionId);
   const status = (words) => until(words, () => options.evaluate(`document.getElementById('services-status').textContent.includes(${JSON.stringify(words)})`));
   const early = await open('https://www.icloud.com/mail/', mock);
@@ -131,7 +134,7 @@ try {
   await new Promise((r) => setTimeout(r, 500));
   check('nothing runs on iCloud until it is turned on', (await roots(early)).length === 0);
   await tick('icloud');
-  check('iCloud Mail can be turned on beside Gmail', await status('iCloud Mail is on') && (await ticked()) === 'gmail:true,icloud:true', await ticked());
+  check('iCloud Mail can be turned on beside Gmail', await status('iCloud Mail is on') && (await ticked()) === `gmail:true,icloud:true${offByDefault}`, await ticked());
 
   const mail = await open('https://www.icloud.com/mail/', mock);
   await until('button', async () => (await buttons(mail)).includes(true));
@@ -258,6 +261,27 @@ try {
     await cdp('DOM.setFileInputFiles', { files: [file], nodeId: input }, icloudMime.sessionId);
     await each(icloudMime, function () { this.querySelector('.dialog .primary').click(); });
     check('iCloud: opens the chosen file', (await until('chosen email', () => opened(icloudMime))).includes('Sealed text'));
+  }
+
+  if (OUTLOOK) {
+    await tick('outlook');
+    check('Outlook.com can be turned on', await status('Outlook.com is on'));
+    const outlook = await open('https://outlook.live.com/mail/outlook', mock);
+    await until('outlook button', async () => (await buttons(outlook)).includes(true));
+    // Like the real page, act on keys that don't come from one of its own fields.
+    await outlook.evaluate("window.shortcuts = []; document.addEventListener('keydown', (e) => window.shortcuts.push(e.key))");
+    await options.evaluate("chrome.storage.session.clear()");
+    await click(outlook, 'Decrypt');
+    await until('outlook passphrase', async () => (await dialog(outlook)).includes('Passphrase needed'));
+    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'n', text: 'n' }, outlook.sessionId);
+    await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'n' }, outlook.sessionId);
+    const caught = await outlook.evaluate('window.shortcuts.join()');
+    check('typing the passphrase sets off no page shortcuts', caught === '', caught);
+    await type(outlook, PASS); await click(outlook, 'Unlock');
+    const read = await until('outlook text', async () => { const t = await outlook.evaluate("document.querySelector('[role=document]').innerText"); return t.includes('Secret one') && t; });
+    check('Outlook.com decrypts in place', read.includes('Hi there') && read.includes('Regards'), read);
+    await outlook.evaluate("history.pushState({}, '', '/calendar/view/month')");
+    check('no button in the Outlook calendar', await until('calendar', async () => !(await buttons(outlook)).includes(true)));
   }
 
   await tick('gmail');
