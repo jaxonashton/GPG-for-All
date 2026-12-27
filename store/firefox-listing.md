@@ -59,9 +59,9 @@ Gmail is a trademark of Google LLC. iCloud is a trademark of Apple Inc. This add
 | Requires payment | No |
 | Category | Privacy & Security |
 | Support website | https://github.com/jaxonashton/GPG-for-Gmail/issues |
-| Homepage | https://jaxonashton.github.io/apps/gpg-for-gmail/ |
+| Homepage | https://jfmedia.app/gpg-for-gmail/ |
 | License | GNU Lesser General Public License v3.0. The project is "v3.0 or later", so pick that if it's offered. |
-| Privacy policy | Paste the "GPG for Gmail" section of https://jaxonashton.github.io/apps/privacy/ and add the link. |
+| Privacy policy | Paste the "GPG for Gmail" section of https://jfmedia.app/privacy/ and add the link. |
 
 A support email is optional and would be public.
 

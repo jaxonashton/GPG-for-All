@@ -16,7 +16,7 @@ import { pathToFileURL } from 'node:url';
 const TYPES = ['New', 'Improved', 'Fixed'];
 const FILE = 'CHANGELOG.md';
 const REPO = 'https://github.com/jaxonashton/GPG-for-Gmail';
-const SITE = 'https://jaxonashton.github.io/apps';
+const SITE = 'https://jfmedia.app';
 const MARKER = /<!-- changelog:through ([0-9a-f]+) -->/;
 
 /** Finds the changelog lines in one commit message. Indented lines continue the one above. */
@@ -124,6 +124,13 @@ export function renderPage({ sections }) {
   });
   const title = 'Changelog — GPG for Gmail';
   const description = 'What’s new in GPG for Gmail, the browser extension that decrypts PGP email: new features, improvements and fixed bugs, version by version.';
+  const dates = shown.map((section) => section.date).filter(Boolean).sort();
+  const org = { '@type': 'Organization', name: 'JFMedia', url: `${SITE}/` };
+  const schema = JSON.stringify({
+    '@context': 'https://schema.org', '@type': 'Article', headline: 'GPG for Gmail changelog', description,
+    url: `${SITE}/gpg-for-gmail/changelog`, image: `${SITE}/img/og-gpg.png`,
+    datePublished: dates[0], dateModified: dates.at(-1), author: org, publisher: org,
+  });
   return `<!doctype html>
 <!-- Generated from CHANGELOG.md in ${REPO}. Edits made here are overwritten. -->
 <html lang="en">
@@ -193,7 +200,8 @@ export function renderPage({ sections }) {
   .skip { position: absolute; left: -9999px; top: 8px; z-index: 100; background: #fff; color: #000; padding: 10px 16px; border-radius: 8px; font-weight: 700; text-decoration: none; }
   .skip:focus { left: 12px; }
 </style>
-<script src="https://analytics.ahrefs.com/analytics.js" data-key="YI5WWChBziEVMXxw/VDbDQ" async></script>
+<script src="https://analytics.ahrefs.com/analytics.js" data-key="DjvnnPEcNFSHHWEDKMmG1A" async></script>
+<script type="application/ld+json">${schema}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>

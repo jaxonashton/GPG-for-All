@@ -7,7 +7,7 @@ body:
       value: |
         **Issues are public. Never post a private key, a passphrase or decrypted email.** Check screenshots for names, addresses and message text too.
 
-        Found a security problem? Please use the [contact page](https://jaxonashton.github.io/apps/contact/) instead.
+        Found a security problem? Please use the [contact page](https://jfmedia.app/contact/) instead.
   - type: checkboxes
     id: safe
     attributes:
