@@ -1,4 +1,4 @@
-// Runs on mail.google.com, www.icloud.com and outlook.live.com. Adds a floating "Decrypt" button.
+// Runs on mail.google.com, www.icloud.com, outlook.live.com and mail.yahoo.com. Adds a floating "Decrypt" button.
 // When clicked, it finds PGP messages on the page, asks the background to
 // decrypt them, and shows the plaintext in place of the ciphertext.
 //
@@ -18,6 +18,7 @@ const HOST_ID = 'gpgmail-ui-host';
 const DONE_ATTR = 'data-gpgmail-decrypted';
 const IS_GMAIL = location.hostname === 'mail.google.com';
 const IS_OUTLOOK = Boolean(globalThis.__OUTLOOK__) && location.hostname === 'outlook.live.com';
+const IS_YAHOO = Boolean(globalThis.__YAHOO__) && location.hostname === 'mail.yahoo.com';
 const IS_TOP = window === window.top;
 
 const host = document.createElement('div');
@@ -90,11 +91,12 @@ if (IS_GMAIL) {
 } else if (IS_TOP) {
   // www.icloud.com is also Photos, Notes and the rest, and outlook.live.com has a
   // calendar and contacts. Both switch between them without loading a new page.
+  // mail.yahoo.com is only mail.
   const update = () => {
     mount();
-    fab.hidden = !isOn || !/^\/([a-z]{2}-[a-z]{2}\/)?mail(\/|$)/.test(location.pathname);
+    fab.hidden = !isOn || !(IS_YAHOO || /^\/([a-z]{2}-[a-z]{2}\/)?mail(\/|$)/.test(location.pathname));
   };
-  watchService(IS_OUTLOOK ? 'outlook' : 'icloud', (on) => { isOn = on; update(); });
+  watchService(IS_YAHOO ? 'yahoo' : IS_OUTLOOK ? 'outlook' : 'icloud', (on) => { isOn = on; update(); });
   setInterval(update, 1000);
 }
 
@@ -365,7 +367,7 @@ async function decryptPage() {
   const attachments = globalThis.__MIME__ ? findMimeAttachments() : [];
   frameQueue.length = 0;
   const inFrames = !IS_GMAIL && (await send({ type: 'askFrames' })).found;
-  const seeMore = IS_GMAIL ? '' : IS_OUTLOOK ? ' If part of the email is folded away, open it first.'
+  const seeMore = IS_GMAIL ? '' : IS_OUTLOOK || IS_YAHOO ? ' If part of the email is folded away, open it first.'
     : ' If part of the email is folded away, click See More first.';
   if (!globalThis.__MIME__ && elements.length === 0 && !inFrames) {
     await showMessage('Nothing to decrypt', `Open an email that contains a PGP message, then click Decrypt.${seeMore}`);

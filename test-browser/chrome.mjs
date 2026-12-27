@@ -1,8 +1,9 @@
 // Runs build/chromium in a hidden Chrome with a throwaway profile, against a
-// mock www.icloud.com, mail.google.com and outlook.live.com. The real pages may be laid out differently.
+// mock www.icloud.com, mail.google.com, outlook.live.com and mail.yahoo.com. The real pages may be laid out differently.
 //   npm run chromium && npm run test:chrome
 //   npm run chromium:mime && MIME=1 npm run test:chrome   (with PGP/MIME reading on)
 //   npm run chromium:outlook && OUTLOOK=1 npm run test:chrome   (with Outlook.com on)
+//   npm run chromium:yahoo && YAHOO=1 npm run test:chrome   (with Yahoo Mail on)
 import { spawn } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,8 +14,9 @@ const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/M
 
 const MIME = process.env.MIME === '1';
 const OUTLOOK = process.env.OUTLOOK === '1';
-const BUILD = `build/chromium${MIME ? '-mime' : ''}${OUTLOOK ? '-outlook' : ''}`;
-const offByDefault = OUTLOOK ? ',outlook:false' : '';
+const YAHOO = process.env.YAHOO === '1';
+const BUILD = `build/chromium${MIME ? '-mime' : ''}${OUTLOOK ? '-outlook' : ''}${YAHOO ? '-yahoo' : ''}`;
+const offByDefault = `${OUTLOOK ? ',outlook:false' : ''}${YAHOO ? ',yahoo:false' : ''}`;
 
 const profile = mkdtempSync(join(tmpdir(), 'gpgmail-'));
 const chrome = spawn(CHROME, ['--headless=new', '--no-first-run', `--user-data-dir=${profile}`, '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', '--use-mock-keychain', 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
@@ -282,6 +284,19 @@ try {
     check('Outlook.com decrypts in place', read.includes('Hi there') && read.includes('Regards'), read);
     await outlook.evaluate("history.pushState({}, '', '/calendar/view/month')");
     check('no button in the Outlook calendar', await until('calendar', async () => !(await buttons(outlook)).includes(true)));
+  }
+
+  if (YAHOO) {
+    await tick('yahoo');
+    check('Yahoo Mail can be turned on', await status('Yahoo Mail is on'));
+    const yahoo = await open('https://mail.yahoo.com/d/folders/1', mock);
+    await until('yahoo button', async () => (await buttons(yahoo)).includes(true));
+    await options.evaluate("chrome.storage.session.clear()");
+    await click(yahoo, 'Decrypt');
+    await until('yahoo passphrase', async () => (await dialog(yahoo)).includes('Passphrase needed'));
+    await type(yahoo, PASS); await click(yahoo, 'Unlock');
+    const read = await until('yahoo text', async () => { const t = await yahoo.evaluate("document.querySelector('[role=main]').innerText"); return t.includes('Secret one') && t; });
+    check('Yahoo Mail decrypts in place', read.includes('Hi there') && read.includes('Regards'), read);
   }
 
   await tick('gmail');

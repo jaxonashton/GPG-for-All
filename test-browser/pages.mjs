@@ -1,4 +1,4 @@
-// Mock iCloud, Gmail and Outlook.com pages, shared by the Chrome and Firefox tests.
+// Mock iCloud, Gmail, Outlook.com and Yahoo Mail pages, shared by the Chrome and Firefox tests.
 import * as openpgp from 'openpgp';
 
 export const PASS = 'test-pass-1';
@@ -50,6 +50,8 @@ const pages = {
   // A guess at Outlook.com: the email is in the page itself, beside a list, and
   // single letters are shortcuts unless typed into one of the page's own fields.
   '/outlook': `<!doctype html><body><div role="listbox">-----BEGIN PGP MESSAGE----- hQEM</div><div role="document" aria-label="Message body">${email}</div>`,
+  // A guess at Yahoo Mail until the real page has been looked at.
+  '/d/folders/1': `<!doctype html><body><div role="main">${email}</div>`,
 };
 export const CSP = "require-trusted-types-for 'script'; trusted-types 'none'; script-src 'none'; object-src 'none'";
 
