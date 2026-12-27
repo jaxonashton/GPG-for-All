@@ -10,7 +10,7 @@
 #
 # Set GPGMAIL_PREVIEW=1 to turn on unfinished features, for testing only, or
 # GPGMAIL_MIME=1 for just reading PGP/MIME emails, or GPGMAIL_OUTLOOK=1 for just
-# Outlook.com.
+# Outlook on the web.
 set -e
 
 if { [ "$GPGMAIL_PREVIEW" = "1" ] || [ "$GPGMAIL_MIME" = "1" ] || [ "$GPGMAIL_OUTLOOK" = "1" ]; } && { [ "$1" = "--zip" ] || [ "$1" = "--dmg" ]; }; then
@@ -73,11 +73,13 @@ universal "$APP/Contents/MacOS/GPGmail"
 
 # The web extension itself: manifest, scripts, options page, icons.
 rsync -a --exclude '*.LEGAL.txt' extension/ "$APPEX/Contents/Resources/"
-# Outlook.com isn't in the manifest until it's released.
+# Outlook isn't in the manifest until it's released.
 if [ "$GPGMAIL_PREVIEW" = "1" ] || [ "$GPGMAIL_OUTLOOK" = "1" ]; then
-  node -e '
-    const fs = require("fs"), file = process.argv[1], manifest = JSON.parse(fs.readFileSync(file));
-    manifest.content_scripts.push({ ...manifest.content_scripts.at(-1), matches: ["https://outlook.live.com/*"] });
+  node --input-type=module -e '
+    import fs from "fs";
+    import { OUTLOOK_ORIGINS } from "./src/outlook-hosts.js";
+    const file = process.argv[1], manifest = JSON.parse(fs.readFileSync(file));
+    manifest.content_scripts.push({ ...manifest.content_scripts.at(-1), matches: OUTLOOK_ORIGINS });
     fs.writeFileSync(file, JSON.stringify(manifest, null, 2));
   ' "$APPEX/Contents/Resources/manifest.json"
 fi

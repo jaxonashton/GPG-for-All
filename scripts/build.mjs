@@ -7,10 +7,11 @@
 //
 // Set GPGMAIL_PREVIEW=1 to turn on unfinished features, for testing only.
 // GPGMAIL_MIME=1 turns on just one of them, reading PGP/MIME emails.
-// GPGMAIL_OUTLOOK=1 turns on just Outlook.com, which previews include too.
+// GPGMAIL_OUTLOOK=1 turns on just Outlook on the web, which previews include too.
 import * as esbuild from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { OUTLOOK_ORIGINS } from '../src/outlook-hosts.js';
 
 const browser = ['chromium', 'firefox'].find((name) => process.argv.includes(`--${name}`)) || 'safari';
 const store = browser !== 'safari'; // published in an extension store
@@ -36,7 +37,7 @@ const options = {
   // esbuild can't leave the switched-off code out of the store packages.
   // __PREVIEW__ covers encrypting, signing, files, public keys and signature
   // checks. __MIME__ covers reading PGP/MIME emails, and is on in previews too.
-  // __OUTLOOK__ covers Outlook.com, and is on in previews too.
+  // __OUTLOOK__ covers Outlook on the web, and is on in previews too.
   define: { 'globalThis.__STORE__': String(store), 'globalThis.__PREVIEW__': String(preview), 'globalThis.__MIME__': String(mime), 'globalThis.__OUTLOOK__': String(outlook) },
   minify: false,
   minifySyntax: store, // drops switched-off code from the store package
@@ -77,7 +78,7 @@ async function buildForStore() {
   manifest.content_scripts = [gmail];
   manifest.optional_host_permissions = others.flatMap((script) => script.matches);
   // Not in extension/manifest.json until it's released.
-  if (outlook) manifest.optional_host_permissions.push('https://outlook.live.com/*');
+  if (outlook) manifest.optional_host_permissions.push(...OUTLOOK_ORIGINS);
   manifest.permissions.push('scripting');
   // Google allows "for Gmail" with the trademark sign, but not names built from its marks.
   manifest.name = 'GPG for Gmail\u2122';
