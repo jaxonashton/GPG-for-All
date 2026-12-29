@@ -1,10 +1,10 @@
 // Runs build/firefox in a hidden Firefox with a throwaway profile, against a
-// mock www.icloud.com, mail.google.com, outlook.live.com and mail.yahoo.com. The real pages may be laid out
+// mock www.icloud.com, mail.google.com, Outlook and mail.yahoo.com. The real pages may be laid out
 // differently. Every request goes to a local server, so nothing reaches the
 // internet.
 //   npm run firefox && npm run test:firefox
 //   npm run firefox:mime && MIME=1 npm run test:firefox   (with PGP/MIME reading on)
-//   npm run firefox:outlook && OUTLOOK=1 npm run test:firefox   (with Outlook.com on)
+//   npm run firefox:outlook && OUTLOOK=1 npm run test:firefox   (with Outlook on)
 //   npm run firefox:yahoo && YAHOO=1 npm run test:firefox   (with Yahoo Mail on)
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -14,6 +14,7 @@ import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { CSP, EVIL, HOST_ID, PASS, corsFor, me, pageFor, redirectFor, sealed } from './pages.mjs';
+import { OUTLOOK_HOSTS } from '../src/outlook-hosts.js';
 
 const FIREFOX = process.env.FIREFOX || '/Applications/Firefox.app/Contents/MacOS/firefox';
 const MIME = process.env.MIME === '1';
@@ -26,9 +27,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const listen = (server) => new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)));
 
 // ---- Mock sites ----
-execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=mock', '-addext', 'subjectAltName=DNS:www.icloud.com,DNS:www-mail.icloud-sandbox.com,DNS:mail.google.com,DNS:mail-attachment.googleusercontent.com,DNS:outlook.live.com,DNS:mail.yahoo.com', '-keyout', join(dir, 'key.pem'), '-out', join(dir, 'cert.pem')], { stdio: 'ignore' });
+execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=mock', '-addext', 'subjectAltName=DNS:www.icloud.com,DNS:www-mail.icloud-sandbox.com,DNS:mail.google.com,DNS:mail-attachment.googleusercontent.com,DNS:outlook.live.com,DNS:outlook.office.com,DNS:outlook.office365.com,DNS:outlook.cloud.microsoft,DNS:mail.yahoo.com', '-keyout', join(dir, 'key.pem'), '-out', join(dir, 'cert.pem')], { stdio: 'ignore' });
 const site = https.createServer({ key: readFileSync(join(dir, 'key.pem')), cert: readFileSync(join(dir, 'cert.pem')) }, (req, res) => {
-  const known = ['www.icloud.com', 'www-mail.icloud-sandbox.com', 'mail.google.com', 'mail-attachment.googleusercontent.com', 'outlook.live.com', 'mail.yahoo.com'].includes(req.headers.host);
+  const known = ['www.icloud.com', 'www-mail.icloud-sandbox.com', 'mail.google.com', 'mail-attachment.googleusercontent.com', ...OUTLOOK_HOSTS, 'mail.yahoo.com'].includes(req.headers.host);
   const { pathname } = new URL(req.url, 'https://mock');
   if (known && redirectFor(pathname)) { res.writeHead(302, { location: redirectFor(pathname) }); res.end(); return; }
   res.writeHead(known ? 200 : 404, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP, ...corsFor(req.headers.host, req.headers.origin) });
@@ -122,7 +123,7 @@ try {
   }, ADDON_ID);
   const sites = () => inBrowser((addon) => {
     const p = WebExtensionPolicy.getByID(addon);
-    return ['mail.google.com', 'www.icloud.com', 'www-mail.icloud-sandbox.com', 'outlook.live.com', 'mail.yahoo.com'].filter((h) => p.canAccessURI(Services.io.newURI(`https://${h}/`))).join();
+    return ['mail.google.com', 'www.icloud.com', 'www-mail.icloud-sandbox.com', 'outlook.live.com', 'outlook.office.com', 'outlook.office365.com', 'outlook.cloud.microsoft', 'mail.yahoo.com'].filter((h) => p.canAccessURI(Services.io.newURI(`https://${h}/`))).join();
   }, ADDON_ID);
   check('installs with access to Gmail only', (await sites()) === 'mail.google.com', await sites());
 
@@ -245,15 +246,19 @@ try {
     await go(`moz-extension://${info.host}/options.html`);
     await until('services', ticked);
     await tick('outlook'); await answer('button');
-    check('Outlook.com can be turned on', await has([], 'Outlook.com is on'));
+    check('Outlook can be turned on', await has([], 'Outlook is on'));
     await go('https://outlook.live.com/mail/outlook');
     await until('outlook button', async () => (await button())?.shown);
     await click('Decrypt');
     check('Outlook.com decrypts in place', await has([], 'Secret one') && (await text()).includes('Regards'));
+    for (const host of OUTLOOK_HOSTS.slice(1)) {
+      await go(`https://${host}/mail/outlook`);
+      check(`Decrypt button on ${host}`, await until(host, async () => (await button())?.shown));
+    }
     await go(`moz-extension://${info.host}/options.html`);
     await until('services', ticked);
     await tick('outlook');
-    check('turning Outlook.com off gives its access back', await has([], 'Outlook.com is off') && !(await sites()).includes('outlook'), await sites());
+    check('turning Outlook off gives its access back', await has([], 'Outlook is off') && !(await sites()).includes('outlook'), await sites());
   }
 
   if (YAHOO) {

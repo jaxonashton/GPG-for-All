@@ -1,4 +1,4 @@
-// Runs on mail.google.com, www.icloud.com, outlook.live.com and mail.yahoo.com. Adds a floating "Decrypt" button.
+// Runs on mail.google.com, www.icloud.com, Outlook on the web and mail.yahoo.com. Adds a floating "Decrypt" button.
 // When clicked, it finds PGP messages on the page, asks the background to
 // decrypt them, and shows the plaintext in place of the ciphertext.
 //
@@ -12,12 +12,13 @@
 import { api, send } from './browser-api.js';
 import { fromBase64 } from './bytes.js';
 import { watchService } from './services.js';
+import { OUTLOOK_HOSTS } from './outlook-hosts.js';
 import { extractPGP, BEGIN_MARKER, END_MARKER } from './pgp-blocks.js';
 
 const HOST_ID = 'gpgmail-ui-host';
 const DONE_ATTR = 'data-gpgmail-decrypted';
 const IS_GMAIL = location.hostname === 'mail.google.com';
-const IS_OUTLOOK = Boolean(globalThis.__OUTLOOK__) && location.hostname === 'outlook.live.com';
+const IS_OUTLOOK = Boolean(globalThis.__OUTLOOK__) && OUTLOOK_HOSTS.includes(location.hostname);
 const IS_YAHOO = Boolean(globalThis.__YAHOO__) && location.hostname === 'mail.yahoo.com';
 const IS_TOP = window === window.top;
 
@@ -89,7 +90,7 @@ if (IS_GMAIL) {
   mount();
   new MutationObserver(mount).observe(document.body, { childList: true });
 } else if (IS_TOP) {
-  // www.icloud.com is also Photos, Notes and the rest, and outlook.live.com has a
+  // www.icloud.com is also Photos, Notes and the rest, and Outlook has a
   // calendar and contacts. Both switch between them without loading a new page.
   // mail.yahoo.com is only mail.
   const update = () => {

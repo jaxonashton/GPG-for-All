@@ -1,8 +1,8 @@
 // Runs build/chromium in a hidden Chrome with a throwaway profile, against a
-// mock www.icloud.com, mail.google.com, outlook.live.com and mail.yahoo.com. The real pages may be laid out differently.
+// mock www.icloud.com, mail.google.com, Outlook and mail.yahoo.com. The real pages may be laid out differently.
 //   npm run chromium && npm run test:chrome
 //   npm run chromium:mime && MIME=1 npm run test:chrome   (with PGP/MIME reading on)
-//   npm run chromium:outlook && OUTLOOK=1 npm run test:chrome   (with Outlook.com on)
+//   npm run chromium:outlook && OUTLOOK=1 npm run test:chrome   (with Outlook on)
 //   npm run chromium:yahoo && YAHOO=1 npm run test:chrome   (with Yahoo Mail on)
 import { spawn } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -267,7 +267,7 @@ try {
 
   if (OUTLOOK) {
     await tick('outlook');
-    check('Outlook.com can be turned on', await status('Outlook.com is on'));
+    check('Outlook can be turned on', await status('Outlook is on'));
     const outlook = await open('https://outlook.live.com/mail/outlook', mock);
     await until('outlook button', async () => (await buttons(outlook)).includes(true));
     // Like the real page, act on keys that don't come from one of its own fields.
@@ -284,6 +284,10 @@ try {
     check('Outlook.com decrypts in place', read.includes('Hi there') && read.includes('Regards'), read);
     await outlook.evaluate("history.pushState({}, '', '/calendar/view/month')");
     check('no button in the Outlook calendar', await until('calendar', async () => !(await buttons(outlook)).includes(true)));
+    for (const host of ['outlook.office.com', 'outlook.office365.com', 'outlook.cloud.microsoft']) {
+      const work = await open(`https://${host}/mail/outlook`, mock);
+      check(`Decrypt button on ${host}`, await until(host, async () => (await buttons(work)).includes(true)));
+    }
   }
 
   if (YAHOO) {

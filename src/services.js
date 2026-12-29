@@ -8,13 +8,13 @@
 //
 // Safari lists every site up front and asks about each one itself.
 import { api } from './browser-api.js';
+import { OUTLOOK_ORIGINS } from './outlook-hosts.js';
 
 export const SERVICES = [
   { id: 'gmail', name: 'Gmail', builtIn: true },
   { id: 'icloud', name: 'iCloud Mail', origins: ['https://www.icloud.com/*', 'https://www-mail.icloud-sandbox.com/*'] },
-  // Not released yet. Outlook.com and Hotmail; Microsoft 365 sites come later.
-  ...(globalThis.__OUTLOOK__ ? [{ id: 'outlook', name: 'Outlook.com', origins: ['https://outlook.live.com/*'] }] : []),
   // Not released yet.
+  ...(globalThis.__OUTLOOK__ ? [{ id: 'outlook', name: 'Outlook', origins: OUTLOOK_ORIGINS }] : []),
   ...(globalThis.__YAHOO__ ? [{ id: 'yahoo', name: 'Yahoo Mail', origins: ['https://mail.yahoo.com/*'] }] : []),
 ];
 
