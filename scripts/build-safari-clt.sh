@@ -8,13 +8,11 @@
 #   sh scripts/build-safari-clt.sh --zip      also make build/GPGmail-<version>.zip for a release
 #   sh scripts/build-safari-clt.sh --dmg      also make build/GPGmail-<version>.dmg, the styled installer
 #
-# Set GPGMAIL_PREVIEW=1 to turn on unfinished features, for testing only, or
-# GPGMAIL_OUTLOOK=1 (Outlook
-# on the web) or GPGMAIL_YAHOO=1 for just that email service.
+# Set GPGMAIL_PREVIEW=1 to turn on unfinished features, for testing only.
 set -e
 
-if { [ "$GPGMAIL_PREVIEW" = "1" ] || [ "$GPGMAIL_OUTLOOK" = "1" ] || [ "$GPGMAIL_YAHOO" = "1" ]; } && { [ "$1" = "--zip" ] || [ "$1" = "--dmg" ]; }; then
-  echo "Test builds can't be packaged for release. Unset GPGMAIL_PREVIEW, GPGMAIL_OUTLOOK and GPGMAIL_YAHOO." >&2
+if [ "$GPGMAIL_PREVIEW" = "1" ] && { [ "$1" = "--zip" ] || [ "$1" = "--dmg" ]; }; then
+  echo "Test builds can't be packaged for release. Unset GPGMAIL_PREVIEW." >&2
   exit 1
 fi
 cd "$(dirname "$0")/.."
@@ -73,24 +71,6 @@ universal "$APP/Contents/MacOS/GPGmail"
 
 # The web extension itself: manifest, scripts, options page, icons.
 rsync -a --exclude '*.LEGAL.txt' extension/ "$APPEX/Contents/Resources/"
-# Outlook and Yahoo Mail aren't in the manifest until they're released.
-if [ "$GPGMAIL_PREVIEW" = "1" ] || [ "$GPGMAIL_OUTLOOK" = "1" ]; then
-  node --input-type=module -e '
-    import fs from "fs";
-    import { OUTLOOK_ORIGINS } from "./src/outlook-hosts.js";
-    const file = process.argv[1], manifest = JSON.parse(fs.readFileSync(file));
-    manifest.content_scripts.push({ ...manifest.content_scripts.at(-1), matches: OUTLOOK_ORIGINS });
-    fs.writeFileSync(file, JSON.stringify(manifest, null, 2));
-  ' "$APPEX/Contents/Resources/manifest.json"
-fi
-if [ "$GPGMAIL_PREVIEW" = "1" ] || [ "$GPGMAIL_YAHOO" = "1" ]; then
-  node -e '
-    const fs = require("fs"), file = process.argv[1], manifest = JSON.parse(fs.readFileSync(file));
-    manifest.content_scripts.push({ ...manifest.content_scripts.at(-1), matches: ["https://mail.yahoo.com/*"] });
-    fs.writeFileSync(file, JSON.stringify(manifest, null, 2));
-  ' "$APPEX/Contents/Resources/manifest.json"
-fi
-
 # App icon from the extension's PNGs.
 ICONSET="$OUT/AppIcon.iconset"
 rm -rf "$ICONSET" && mkdir -p "$ICONSET"

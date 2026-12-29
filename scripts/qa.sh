@@ -13,8 +13,6 @@ fi
 for browser in chromium:chrome firefox:firefox; do
   build=${browser%:*}; test=${browser#*:}
   npm run "$build" && npm run "test:$test"
-  npm run "$build:outlook" && OUTLOOK=1 npm run "test:$test"
-  npm run "$build:yahoo" && YAHOO=1 npm run "test:$test"
 done
 
 echo

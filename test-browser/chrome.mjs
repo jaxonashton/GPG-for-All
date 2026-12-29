@@ -1,8 +1,6 @@
 // Runs build/chromium in a hidden Chrome with a throwaway profile, against a
 // mock www.icloud.com, mail.google.com, Outlook and mail.yahoo.com. The real pages may be laid out differently.
 //   npm run chromium && npm run test:chrome
-//   npm run chromium:outlook && OUTLOOK=1 npm run test:chrome   (with Outlook on)
-//   npm run chromium:yahoo && YAHOO=1 npm run test:chrome   (with Yahoo Mail on)
 import { spawn } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,10 +9,8 @@ import { CSP, EVIL, HOST_ID, PASS, corsFor, me, pageFor, redirectFor, sealed } f
 
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
-const OUTLOOK = process.env.OUTLOOK === '1';
-const YAHOO = process.env.YAHOO === '1';
-const BUILD = `build/chromium${OUTLOOK ? '-outlook' : ''}${YAHOO ? '-yahoo' : ''}`;
-const offByDefault = `${OUTLOOK ? ',outlook:false' : ''}${YAHOO ? ',yahoo:false' : ''}`;
+const BUILD = `build/chromium`;
+const offByDefault = ',outlook:false,yahoo:false';
 
 const profile = mkdtempSync(join(tmpdir(), 'gpgmail-'));
 const chrome = spawn(CHROME, ['--headless=new', '--no-first-run', `--user-data-dir=${profile}`, '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', '--use-mock-keychain', 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
@@ -259,7 +255,7 @@ try {
   await each(icloudMime, function () { this.querySelector('.dialog .primary').click(); });
   check('iCloud: opens the chosen file', (await until('chosen email', () => opened(icloudMime))).includes('Sealed text'));
 
-  if (OUTLOOK) {
+  {
     await tick('outlook');
     check('Outlook can be turned on', await status('Outlook is on'));
     const outlook = await open('https://outlook.live.com/mail/outlook', mock);
@@ -284,7 +280,7 @@ try {
     }
   }
 
-  if (YAHOO) {
+  {
     await tick('yahoo');
     check('Yahoo Mail can be turned on', await status('Yahoo Mail is on'));
     const yahoo = await open('https://mail.yahoo.com/d/folders/1', mock);

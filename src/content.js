@@ -18,8 +18,8 @@ import { extractPGP, BEGIN_MARKER, END_MARKER } from './pgp-blocks.js';
 const HOST_ID = 'gpgmail-ui-host';
 const DONE_ATTR = 'data-gpgmail-decrypted';
 const IS_GMAIL = location.hostname === 'mail.google.com';
-const IS_OUTLOOK = Boolean(globalThis.__OUTLOOK__) && OUTLOOK_HOSTS.includes(location.hostname);
-const IS_YAHOO = Boolean(globalThis.__YAHOO__) && location.hostname === 'mail.yahoo.com';
+const IS_OUTLOOK = OUTLOOK_HOSTS.includes(location.hostname);
+const IS_YAHOO = location.hostname === 'mail.yahoo.com';
 const IS_TOP = window === window.top;
 
 const host = document.createElement('div');

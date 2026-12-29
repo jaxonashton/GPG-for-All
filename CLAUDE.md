@@ -10,7 +10,7 @@ Leave them out for README, test, build and other internal changes. Don't add new
 
 # Unfinished features
 
-Encrypting, signing, file encryption, public keys and signature checks aren't released. They run only when `globalThis.__PREVIEW__` is true, in builds made with `GPGMAIL_PREVIEW=1`. Reading PGP/MIME email is released. Until the user says to launch them, keep them off in normal builds and out of the README and changelog. The README text for them is in commit 90fa7bd.
+Encrypting, signing, file encryption, public keys and signature checks aren't released. They run only when `globalThis.__PREVIEW__` is true, in builds made with `GPGMAIL_PREVIEW=1`. Reading PGP/MIME email, Outlook and Yahoo Mail are released. Until the user says to launch them, keep them off in normal builds and out of the README and changelog. The README text for them is in commit 90fa7bd.
 
 # Releases
 

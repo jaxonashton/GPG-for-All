@@ -3,8 +3,6 @@
 // differently. Every request goes to a local server, so nothing reaches the
 // internet.
 //   npm run firefox && npm run test:firefox
-//   npm run firefox:outlook && OUTLOOK=1 npm run test:firefox   (with Outlook on)
-//   npm run firefox:yahoo && YAHOO=1 npm run test:firefox   (with Yahoo Mail on)
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
@@ -16,9 +14,7 @@ import { CSP, EVIL, HOST_ID, PASS, corsFor, me, pageFor, redirectFor, sealed } f
 import { OUTLOOK_HOSTS } from '../src/outlook-hosts.js';
 
 const FIREFOX = process.env.FIREFOX || '/Applications/Firefox.app/Contents/MacOS/firefox';
-const OUTLOOK = process.env.OUTLOOK === '1';
-const YAHOO = process.env.YAHOO === '1';
-const offByDefault = `${OUTLOOK ? ',outlook:false' : ''}${YAHOO ? ',yahoo:false' : ''}`;
+const offByDefault = ',outlook:false,yahoo:false';
 const ADDON_ID = 'gpg-for-gmail@jaxonashton.github.io';
 const dir = mkdtempSync(join(tmpdir(), 'gpgmail-firefox-'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -114,7 +110,7 @@ const has = (path, words) => until(words, async () => (await text(path)).include
 
 try {
   await cmd('WebDriver:NewSession', { acceptInsecureCerts: true });
-  await cmd('Addon:Install', { path: resolve(`build/firefox${OUTLOOK ? '-outlook' : ''}${YAHOO ? '-yahoo' : ''}`), temporary: true });
+  await cmd('Addon:Install', { path: resolve(`build/firefox`), temporary: true });
   const info = await inBrowser((addon) => {
     const p = WebExtensionPolicy.getByID(addon);
     return { host: p.mozExtensionHostname };
@@ -236,7 +232,7 @@ try {
   }, sealed);
   check('iCloud: opens the chosen file', (await until('chosen email', opened)).includes('Sealed text'));
 
-  if (OUTLOOK) {
+  {
     await go(`moz-extension://${info.host}/options.html`);
     await until('services', ticked);
     await tick('outlook'); await answer('button');
@@ -255,7 +251,7 @@ try {
     check('turning Outlook off gives its access back', await has([], 'Outlook is off') && !(await sites()).includes('outlook'), await sites());
   }
 
-  if (YAHOO) {
+  {
     await go(`moz-extension://${info.host}/options.html`);
     await until('services', ticked);
     await tick('yahoo'); await answer('button');

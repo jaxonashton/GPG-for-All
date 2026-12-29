@@ -7,27 +7,27 @@ Copy each block into the matching field of the developer dashboard. Field names 
 Upload `build/GPG-for-Gmail-chromium-2.2.0.zip` (made by `npm run chromium`). The name and summary come from the package:
 
 - **Name:** GPG for Gmail™
-- **Summary:** Decrypt PGP-encrypted messages in Gmail™ and iCloud Mail. Your private key stays on your computer.
+- **Summary:** Decrypt PGP-encrypted messages in Gmail™, iCloud Mail, Outlook and Yahoo Mail. Your private key stays on your computer.
 
 ## Store listing
 
 **Description**
 
 ```text
-Read PGP-encrypted email in Gmail™ and iCloud Mail.
+Read PGP-encrypted email in Gmail™, iCloud Mail, Outlook and Yahoo Mail.
 
 Open a message, click Decrypt, and the encrypted text on the page is replaced with the readable version. Decryption happens on your computer.
 
 HOW IT WORKS
 1. Paste your armored private key into the extension's settings.
-2. To use iCloud Mail, tick it in the settings and allow access.
+2. To use iCloud Mail, Outlook or Yahoo Mail, tick it in the settings and allow access.
 3. Open an encrypted email.
 4. Click the Decrypt button in the bottom-right corner and enter your passphrase if asked.
 
 PRIVATE BY DESIGN
 • Your key, passphrase and messages are never sent to us or anyone else.
 • No account, ads, analytics or tracking.
-• It runs only on Gmail, and on iCloud Mail if you turn it on.
+• It runs only on Gmail, and on iCloud Mail, Outlook and Yahoo Mail if you turn them on.
 • Your passphrase isn't saved unless you choose to save it.
 • After you unlock your key, it stays in memory until an hour passes without use or you quit the browser.
 • Open source, so you can check how it works.
@@ -35,11 +35,11 @@ PRIVATE BY DESIGN
 GOOD TO KNOW
 • You need your own PGP private key.
 • It decrypts messages that appear as text in the email, starting with "-----BEGIN PGP MESSAGE-----".
-• It opens PGP/MIME email (an attachment called encrypted.asc) and shows the subject, body as plain text, and attachments. In iCloud Mail you download that attachment and choose it. It doesn't open other encrypted files.
+• It opens PGP/MIME email (an attachment called encrypted.asc) and shows the subject, body as plain text, and attachments. In iCloud Mail, Outlook and Yahoo Mail you download that attachment and choose it. It doesn't open other encrypted files.
 • It only decrypts. It doesn't encrypt or sign email.
 • Your private key is saved in your browser's extension storage. Protect it with a strong passphrase, and only use the extension on a computer you trust.
 
-Gmail is a trademark of Google LLC. iCloud is a trademark of Apple Inc. This extension is not affiliated with or endorsed by Google or Apple.
+Gmail is a trademark of Google LLC. iCloud is a trademark of Apple Inc. Outlook is a trademark of Microsoft. Yahoo is a trademark of Yahoo. This extension is not affiliated with or endorsed by any of them.
 ```
 
 | Field | Value |
@@ -63,7 +63,7 @@ Gmail is a trademark of Google LLC. iCloud is a trademark of Apple Inc. This ext
 **Single purpose**
 
 ```text
-Decrypts PGP-encrypted messages and PGP/MIME email that the user opens in Gmail or iCloud Mail, using the user's own private key, on the user's computer.
+Decrypts PGP-encrypted messages and PGP/MIME email that the user opens in Gmail, iCloud Mail, Outlook or Yahoo Mail, using the user's own private key, on the user's computer.
 ```
 
 **Why it needs `storage`**
@@ -81,13 +81,25 @@ The extension adds a Decrypt button to Gmail. When the user clicks it, the exten
 **Why it needs `scripting`**
 
 ```text
-When the user turns on iCloud Mail in the settings, the extension registers its content script for the iCloud Mail sites. It unregisters it when the user turns iCloud Mail off.
+When the user turns on iCloud Mail, Outlook or Yahoo Mail in the settings, the extension registers its content script for that service's sites. It unregisters it when the user turns the service off.
 ```
 
 **Why it asks for `www.icloud.com` and `www-mail.icloud-sandbox.com` (optional)**
 
 ```text
 These are the sites that show iCloud Mail. Access is requested only when the user turns on iCloud Mail, so that the Decrypt button works on their encrypted messages there.
+```
+
+**Why it asks for `outlook.live.com`, `outlook.office.com`, `outlook.office365.com` and `outlook.cloud.microsoft` (optional)**
+
+```text
+These are the sites that show Outlook on the web, for personal and Microsoft 365 accounts. Access is requested only when the user turns on Outlook, so that the Decrypt button works on their encrypted messages there.
+```
+
+**Why it asks for `mail.yahoo.com` (optional)**
+
+```text
+This is Yahoo Mail. Access is requested only when the user turns on Yahoo Mail, so that the Decrypt button works on their encrypted messages there.
 ```
 
 **Remote code:** No, I am not using remote code. All JavaScript, including the OpenPGP.js library, is in the package.

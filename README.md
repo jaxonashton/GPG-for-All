@@ -5,7 +5,7 @@
 <h1 align="center">GPG for Gmail</h1>
 
 <p align="center">
-  Browser extension for Chrome, Firefox and Safari that decrypts PGP-encrypted messages in Gmail and iCloud Mail.<br>
+  Browser extension for Chrome, Firefox and Safari that decrypts PGP-encrypted messages in Gmail, iCloud Mail, Outlook and Yahoo Mail.<br>
   <a href="https://jfmedia.app/gpg-for-gmail/">Website</a> ·
   <a href="https://github.com/jaxonashton/GPG-for-Gmail/releases/latest">Download for Safari</a> ·
   <a href="https://chromewebstore.google.com/detail/gpg-for-gmail/bjifnfneiohpgcjndhiomgjehfpllfhn">Add to Chrome</a> ·
@@ -24,19 +24,19 @@
 
 > **This is an updated fork for Safari, Chrome and Firefox.** It is based on [kfatehi/GPG-For-Gmail.safariextension](https://github.com/kfatehi/GPG-For-Gmail.safariextension) by Keyvan Fatehi (2015). That version used Safari's legacy `.safariextension` format, which stopped working in Safari 12. This fork rewrites it as a modern Safari Web Extension and can be built without Xcode. The original files are kept unchanged in [legacy/](legacy/).
 
-**Status:** public release for Chrome and Firefox, public beta for Safari. Reading PGP/MIME email is new in 2.2.0. In Chrome and Firefox it arrives when their stores approve the update.
+**Status:** public release for Chrome and Firefox, public beta for Safari. Outlook, Yahoo Mail and reading PGP/MIME email are new in 2.2.0. In Chrome and Firefox it arrives when their stores approve the update.
 
 **Tested on:** Safari 27.2 on macOS 27.2 (Apple silicon), and on live Gmail in Chrome 159 and Firefox 162.
 
 ## What it does
 
-Open an email in Gmail or iCloud Mail and click the blue **Decrypt** button in the bottom-right corner. GPG for Gmail finds every `-----BEGIN PGP MESSAGE-----` block on the page and replaces it with the plaintext. The rest of the email stays as it is.
+Open an email in Gmail, iCloud Mail, Outlook or Yahoo Mail and click the blue **Decrypt** button in the bottom-right corner. GPG for Gmail finds every `-----BEGIN PGP MESSAGE-----` block on the page and replaces it with the plaintext. The rest of the email stays as it is.
 
 - **Your private key never touches the email page.** It lives in the extension's background script. The page sends ciphertext in and gets plaintext back.
 - **Decrypted text is always shown as plain text, never as HTML.** A message can't run scripts inside your email.
 - **It doesn't rely on Gmail's internal class names.** It finds messages by their PGP markers, so Gmail redesigns shouldn't break it.
 
-Gmail is on when you install it. To use iCloud Mail, tick it on the welcome page or in the settings.
+Gmail is on when you install it. To use iCloud Mail, Outlook (Outlook.com, Hotmail and Microsoft 365) or Yahoo Mail, tick it on the welcome page or in the settings.
 
 It only decrypts. It can't encrypt or sign.
 
@@ -45,7 +45,7 @@ It only decrypts. It can't encrypt or sign.
 Some mail programs send encrypted email as PGP/MIME: the message arrives nearly empty, with the real email (subject, body and attachments) sealed inside an attachment called `encrypted.asc`.
 
 - **In Gmail,** click **Decrypt**. GPG for Gmail fetches that attachment, decrypts it and shows the subject, sender, body and attachments in its own window. Each attachment has a Save button.
-- **In iCloud Mail,** click **Decrypt**, then click `encrypted.asc` in the email to download it, and choose the downloaded file.
+- **In iCloud Mail, Outlook and Yahoo Mail,** download `encrypted.asc` from the email, then click **Decrypt** and choose the downloaded file.
 
 The body is always shown as plain text. The From line comes from whoever wrote the message, so it doesn't prove who sent it, and signatures aren't checked. It can read PGP/MIME but can't send it.
 
@@ -97,7 +97,7 @@ If you have Xcode, `npm run safari:xcode` builds the same thing the official way
 
 1. Safari doesn't load unsigned extensions by default. In Safari, open **Settings → Advanced** and turn on **Show features for web developers**.
 2. Open **Settings → Developer** and turn on **Allow unsigned extensions**. Safari turns this off every time it quits, so repeat this step after each restart.
-3. In **Settings → Extensions**, tick **GPGmail**, then allow it on each email site you use: `mail.google.com` and `www.icloud.com`.
+3. In **Settings → Extensions**, tick **GPGmail**, then allow it on each email site you use, such as `mail.google.com` or `www.icloud.com`.
 
 If GPGmail doesn't appear in the list, open GPGmail.app once (from Applications if you downloaded it, or `~/Applications` if you built it), then look again.
 
@@ -219,4 +219,4 @@ The original 2015 code in [legacy/](legacy/) is by Keyvan Fatehi and was publish
 
 ## Trademarks
 
-Gmail is a trademark of Google LLC. iCloud is a trademark of Apple Inc. This project is not affiliated with or endorsed by Google or Apple.
+Gmail is a trademark of Google LLC. iCloud is a trademark of Apple Inc. Outlook is a trademark of Microsoft. Yahoo is a trademark of Yahoo. This project is not affiliated with or endorsed by any of them.
