@@ -4,7 +4,7 @@ Copy each block into the matching field of the developer dashboard. Field names 
 
 ## Package
 
-Upload `build/GPG-for-Gmail-chromium-2.1.0.zip` (made by `npm run chromium`). The name and summary come from the package:
+Upload `build/GPG-for-Gmail-chromium-2.2.0.zip` (made by `npm run chromium`). The name and summary come from the package:
 
 - **Name:** GPG for Gmail™
 - **Summary:** Decrypt PGP-encrypted messages in Gmail™ and iCloud Mail. Your private key stays on your computer.

@@ -6,7 +6,7 @@ Copy each block into the matching field on addons.mozilla.org. Field names may d
 
 | What | File | Made by |
 |---|---|---|
-| Add-on | `build/GPG-for-Gmail-firefox-2.1.0.zip` | `npm run firefox` |
+| Add-on | `build/GPG-for-Gmail-firefox-2.2.0.zip` | `npm run firefox` |
 | Source code | `build/GPG-for-Gmail-firefox-source.zip` | `npm run firefox:source` |
 
 - **Where to distribute:** On this site

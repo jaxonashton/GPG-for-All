@@ -24,7 +24,7 @@
 
 > **This is an updated fork for Safari, Chrome and Firefox.** It is based on [kfatehi/GPG-For-Gmail.safariextension](https://github.com/kfatehi/GPG-For-Gmail.safariextension) by Keyvan Fatehi (2015). That version used Safari's legacy `.safariextension` format, which stopped working in Safari 12. This fork rewrites it as a modern Safari Web Extension and can be built without Xcode. The original files are kept unchanged in [legacy/](legacy/).
 
-**Status:** public release for Chrome and Firefox, public beta for Safari. iCloud Mail support is new in 2.1.0. In Chrome and Firefox it arrives when their stores approve the update.
+**Status:** public release for Chrome and Firefox, public beta for Safari. Reading PGP/MIME email is new in 2.2.0. In Chrome and Firefox it arrives when their stores approve the update.
 
 **Tested on:** Safari 27.2 on macOS 27.2 (Apple silicon), and on live Gmail in Chrome 159 and Firefox 162.
 
@@ -55,13 +55,13 @@ The body is always shown as plain text. The From line comes from whoever wrote t
 
 [Add GPG for Gmail to Chrome](https://chromewebstore.google.com/detail/gpg-for-gmail/bjifnfneiohpgcjndhiomgjehfpllfhn) from the Chrome Web Store, then [add your key](#add-your-key). It needs Chrome 120 or later. Chrome installs updates for you.
 
-To install without the store, get **GPG-for-Gmail-chromium-2.1.0.dmg** from the latest release. Drag the folder to Applications, open `chrome://extensions`, turn on **Developer mode** and click **Load unpacked**. This copy never updates itself.
+To install without the store, get **GPG-for-Gmail-chromium-2.2.0.dmg** from the latest release. Drag the folder to Applications, open `chrome://extensions`, turn on **Developer mode** and click **Load unpacked**. This copy never updates itself.
 
 Edge, Brave and other Chromium browsers can usually install from the same page, but it hasn't been tested in them.
 
 ### Safari
 
-Get **GPGmail-2.1.0.dmg** from the [latest release](https://github.com/jaxonashton/GPG-for-Gmail/releases/latest). Runs on Apple silicon.
+Get **GPGmail-2.2.0.dmg** from the [latest release](https://github.com/jaxonashton/GPG-for-Gmail/releases/latest). Runs on Apple silicon.
 
 1. Open the disk image and drag **GPGmail.app** into your **Applications** folder. (The release also has a zip, if you prefer.)
 2. GPGmail isn't signed with an Apple Developer ID, so macOS blocks it the first time. Use either way to allow it:
