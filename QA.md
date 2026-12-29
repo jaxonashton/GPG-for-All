@@ -8,7 +8,7 @@ Don't publish a release until both parts pass.
 npm run qa
 ```
 
-Unit tests, then Chrome and Firefox against imitation Gmail and iCloud Mail pages.
+Unit tests, then Chrome and Firefox against imitation Gmail, iCloud Mail, Outlook.com and Yahoo Mail pages.
 
 ## 2. By hand
 
@@ -21,5 +21,6 @@ In Safari, Chrome and Firefox:
 3. In Gmail, open a test email and click **Decrypt**. The message appears.
 4. Enter a wrong passphrase. You get a clear error.
 5. Turn on iCloud Mail in the settings, then repeat step 3 there.
+6. Once Yahoo Mail is released, turn it on in the settings, then repeat step 3 there.
 
 Also try any feature that is new in this release on the real site.

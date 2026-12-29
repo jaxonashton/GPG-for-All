@@ -50,7 +50,7 @@ const pages = {
   // A guess at Outlook.com: the email is in the page itself, beside a list, and
   // single letters are shortcuts unless typed into one of the page's own fields.
   '/outlook': `<!doctype html><body><div role="listbox">-----BEGIN PGP MESSAGE----- hQEM</div><div role="document" aria-label="Message body">${email}</div>`,
-  // A guess at Yahoo Mail until the real page has been looked at.
+  // A simple stand-in for Yahoo Mail, not a copy of the real page's layout.
   '/d/folders/1': `<!doctype html><body><div role="main">${email}</div>`,
 };
 export const CSP = "require-trusted-types-for 'script'; trusted-types 'none'; script-src 'none'; object-src 'none'";
