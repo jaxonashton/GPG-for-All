@@ -1,7 +1,6 @@
 // Runs build/chromium in a hidden Chrome with a throwaway profile, against a
 // mock www.icloud.com, mail.google.com, Outlook and mail.yahoo.com. The real pages may be laid out differently.
 //   npm run chromium && npm run test:chrome
-//   npm run chromium:mime && MIME=1 npm run test:chrome   (with PGP/MIME reading on)
 //   npm run chromium:outlook && OUTLOOK=1 npm run test:chrome   (with Outlook on)
 //   npm run chromium:yahoo && YAHOO=1 npm run test:chrome   (with Yahoo Mail on)
 import { spawn } from 'node:child_process';
@@ -12,10 +11,9 @@ import { CSP, EVIL, HOST_ID, PASS, corsFor, me, pageFor, redirectFor, sealed } f
 
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
-const MIME = process.env.MIME === '1';
 const OUTLOOK = process.env.OUTLOOK === '1';
 const YAHOO = process.env.YAHOO === '1';
-const BUILD = `build/chromium${MIME ? '-mime' : ''}${OUTLOOK ? '-outlook' : ''}${YAHOO ? '-yahoo' : ''}`;
+const BUILD = `build/chromium${OUTLOOK ? '-outlook' : ''}${YAHOO ? '-yahoo' : ''}`;
 const offByDefault = `${OUTLOOK ? ',outlook:false' : ''}${YAHOO ? ',yahoo:false' : ''}`;
 
 const profile = mkdtempSync(join(tmpdir(), 'gpgmail-'));
@@ -184,7 +182,7 @@ try {
   await new Promise((r) => setTimeout(r, 700));
   await click(folded, 'Decrypt');
   check('explains See More when the message is folded away', await until('see more', async () => (await dialog(folded)).includes('See More')));
-  await click(folded, MIME ? 'Cancel' : 'OK');
+  await click(folded, 'Cancel');
   await cdp('Runtime.evaluate', { expression: "document.querySelector('.fold').classList.remove('fold')" }, folded.frames[0]);
   await click(folded, 'Decrypt');
   check('decrypts after unfolding', await until('unfolded text', async () => (await frameText(folded)).includes('Secret one')));
@@ -217,53 +215,49 @@ try {
   const gmailMime = await open('https://mail.google.com/mime', mock);
   await until('mime button', async () => (await buttons(gmailMime)).includes(true));
   await click(gmailMime, 'Decrypt');
-  if (!MIME) {
-    check('PGP/MIME reading is off', await until('mime off', async () => (await dialog(gmailMime)).includes('Open an email that contains a PGP message')));
-  } else {
-    const opened = async (page) => { const t = await dialog(page); return t.includes('Hidden subject') && t; };
-    const shownEmail = await until('mime email', () => opened(gmailMime));
-    check('Gmail: opens a PGP/MIME email in one click', shownEmail.includes('Sealed text') && shownEmail.includes('page.html'), shownEmail);
-    check('says the From line proves nothing', shownEmail.includes('prove who sent it'), shownEmail);
+  const opened = async (page) => { const t = await dialog(page); return t.includes('Hidden subject') && t; };
+  const shownEmail = await until('mime email', () => opened(gmailMime));
+  check('Gmail: opens a PGP/MIME email in one click', shownEmail.includes('Sealed text') && shownEmail.includes('page.html'), shownEmail);
+  check('says the From line proves nothing', shownEmail.includes('prove who sent it'), shownEmail);
 
-    // Gmail opens links itself, in a tab. This page tries the same with Save.
-    const downloads = join(profile, 'downloads');
-    mkdirSync(downloads);
-    await cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
-    await gmailMime.evaluate(`document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href]'); if (a) { e.preventDefault(); window.caught = a.href; } }, true)`);
-    const tabs = async () => (await cdp('Target.getTargets')).targetInfos.filter((t) => t.type === 'page').length;
-    const before = await tabs();
-    await click(gmailMime, 'Save');
-    const saved = await until('download', async () => readdirSync(downloads).includes('page.html') && readFileSync(join(downloads, 'page.html'), 'utf8')).catch(() => '');
-    check('Save downloads the file as it was', saved === EVIL, saved);
-    check('the page cannot catch Save, and no tab opens', !(await gmailMime.evaluate('window.caught || ""')) && (await tabs()) === before);
+  // Gmail opens links itself, in a tab. This page tries the same with Save.
+  const downloads = join(profile, 'downloads');
+  mkdirSync(downloads);
+  await cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
+  await gmailMime.evaluate(`document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href]'); if (a) { e.preventDefault(); window.caught = a.href; } }, true)`);
+  const tabs = async () => (await cdp('Target.getTargets')).targetInfos.filter((t) => t.type === 'page').length;
+  const before = await tabs();
+  await click(gmailMime, 'Save');
+  const saved = await until('download', async () => readdirSync(downloads).includes('page.html') && readFileSync(join(downloads, 'page.html'), 'utf8')).catch(() => '');
+  check('Save downloads the file as it was', saved === EVIL, saved);
+  check('the page cannot catch Save, and no tab opens', !(await gmailMime.evaluate('window.caught || ""')) && (await tabs()) === before);
 
-    const gmailElsewhere = await open('https://mail.google.com/mime-elsewhere', mock);
-    await until('elsewhere button', async () => (await buttons(gmailElsewhere)).includes(true));
-    await click(gmailElsewhere, 'Decrypt');
-    const elsewhere = await until('elsewhere', async () => { const t = await dialog(gmailElsewhere); return /Hidden subject|Could not fetch/.test(t) && t; });
-    check('Gmail: follows a download to another Google address', elsewhere.includes('Sealed text'), elsewhere);
+  const gmailElsewhere = await open('https://mail.google.com/mime-elsewhere', mock);
+  await until('elsewhere button', async () => (await buttons(gmailElsewhere)).includes(true));
+  await click(gmailElsewhere, 'Decrypt');
+  const elsewhere = await until('elsewhere', async () => { const t = await dialog(gmailElsewhere); return /Hidden subject|Could not fetch/.test(t) && t; });
+  check('Gmail: follows a download to another Google address', elsewhere.includes('Sealed text'), elsewhere);
 
-    const gmailLinks = await open('https://mail.google.com/mime-links', mock);
-    await until('links button', async () => (await buttons(gmailLinks)).includes(true));
-    await click(gmailLinks, 'Decrypt');
-    const linked = await until('linked', async () => { const t = await dialog(gmailLinks); return /Hidden subject|Could not|Nothing/.test(t) && t; });
-    check('Gmail: finds the attachment by its link', linked.includes('Sealed text'), linked);
+  const gmailLinks = await open('https://mail.google.com/mime-links', mock);
+  await until('links button', async () => (await buttons(gmailLinks)).includes(true));
+  await click(gmailLinks, 'Decrypt');
+  const linked = await until('linked', async () => { const t = await dialog(gmailLinks); return /Hidden subject|Could not|Nothing/.test(t) && t; });
+  check('Gmail: finds the attachment by its link', linked.includes('Sealed text'), linked);
 
-    const file = join(profile, 'encrypted (1).asc');
-    writeFileSync(file, sealed);
-    const icloudMime = await open('https://www.icloud.com/mail/real-mime', mock);
-    await ready(icloudMime, 1);
-    await click(icloudMime, 'Decrypt');
-    check('iCloud: spots encrypted.asc and says what to do', await until('steps', async () => (await dialog(icloudMime)).includes('Click encrypted.asc in the email')));
-    await click(icloudMime, 'Choose file');
-    const input = await until('file box', async () => {
-      const [root] = await roots(icloudMime);
-      return (await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: 'input[type=file]' }, root.sessionId)).nodeId;
-    });
-    await cdp('DOM.setFileInputFiles', { files: [file], nodeId: input }, icloudMime.sessionId);
-    await each(icloudMime, function () { this.querySelector('.dialog .primary').click(); });
-    check('iCloud: opens the chosen file', (await until('chosen email', () => opened(icloudMime))).includes('Sealed text'));
-  }
+  const file = join(profile, 'encrypted (1).asc');
+  writeFileSync(file, sealed);
+  const icloudMime = await open('https://www.icloud.com/mail/real-mime', mock);
+  await ready(icloudMime, 1);
+  await click(icloudMime, 'Decrypt');
+  check('iCloud: spots encrypted.asc and says what to do', await until('steps', async () => (await dialog(icloudMime)).includes('Click encrypted.asc in the email')));
+  await click(icloudMime, 'Choose file');
+  const input = await until('file box', async () => {
+    const [root] = await roots(icloudMime);
+    return (await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: 'input[type=file]' }, root.sessionId)).nodeId;
+  });
+  await cdp('DOM.setFileInputFiles', { files: [file], nodeId: input }, icloudMime.sessionId);
+  await each(icloudMime, function () { this.querySelector('.dialog .primary').click(); });
+  check('iCloud: opens the chosen file', (await until('chosen email', () => opened(icloudMime))).includes('Sealed text'));
 
   if (OUTLOOK) {
     await tick('outlook');

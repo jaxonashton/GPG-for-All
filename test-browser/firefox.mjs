@@ -3,7 +3,6 @@
 // differently. Every request goes to a local server, so nothing reaches the
 // internet.
 //   npm run firefox && npm run test:firefox
-//   npm run firefox:mime && MIME=1 npm run test:firefox   (with PGP/MIME reading on)
 //   npm run firefox:outlook && OUTLOOK=1 npm run test:firefox   (with Outlook on)
 //   npm run firefox:yahoo && YAHOO=1 npm run test:firefox   (with Yahoo Mail on)
 import { execFileSync, spawn } from 'node:child_process';
@@ -17,7 +16,6 @@ import { CSP, EVIL, HOST_ID, PASS, corsFor, me, pageFor, redirectFor, sealed } f
 import { OUTLOOK_HOSTS } from '../src/outlook-hosts.js';
 
 const FIREFOX = process.env.FIREFOX || '/Applications/Firefox.app/Contents/MacOS/firefox';
-const MIME = process.env.MIME === '1';
 const OUTLOOK = process.env.OUTLOOK === '1';
 const YAHOO = process.env.YAHOO === '1';
 const offByDefault = `${OUTLOOK ? ',outlook:false' : ''}${YAHOO ? ',yahoo:false' : ''}`;
@@ -116,7 +114,7 @@ const has = (path, words) => until(words, async () => (await text(path)).include
 
 try {
   await cmd('WebDriver:NewSession', { acceptInsecureCerts: true });
-  await cmd('Addon:Install', { path: resolve(`build/firefox${MIME ? '-mime' : ''}${OUTLOOK ? '-outlook' : ''}${YAHOO ? '-yahoo' : ''}`), temporary: true });
+  await cmd('Addon:Install', { path: resolve(`build/firefox${OUTLOOK ? '-outlook' : ''}${YAHOO ? '-yahoo' : ''}`), temporary: true });
   const info = await inBrowser((addon) => {
     const p = WebExtensionPolicy.getByID(addon);
     return { host: p.mozExtensionHostname };
@@ -176,7 +174,7 @@ try {
   await has([0], ''); await until('folded button', async () => (await button())?.shown); await sleep(500);
   await click('Decrypt');
   check('explains See More when the message is folded away', await until('see more', async () => (await dialog()).includes('See More')));
-  await click(MIME ? 'Cancel' : 'OK');
+  await click('Cancel');
   await inFrame([0], () => { document.querySelector('.fold').classList.remove('fold'); });
   await click('Decrypt');
   check('decrypts after unfolding, key still unlocked', await has([0], 'Secret one'));
@@ -194,53 +192,49 @@ try {
   await go('https://mail.google.com/mime');
   await until('mime button', async () => (await button())?.shown);
   await click('Decrypt');
-  if (!MIME) {
-    check('PGP/MIME reading is off', await until('mime off', async () => (await dialog()).includes('Open an email that contains a PGP message')));
-  } else {
-    const opened = async () => { const t = await dialog(); return t.includes('Hidden subject') && t; };
-    const shownEmail = await until('mime email', opened);
-    check('Gmail: opens a PGP/MIME email in one click', shownEmail.includes('Sealed text') && shownEmail.includes('page.html'), shownEmail);
-    check('says the From line proves nothing', shownEmail.includes('prove who sent it'), shownEmail);
+  const opened = async () => { const t = await dialog(); return t.includes('Hidden subject') && t; };
+  const shownEmail = await until('mime email', opened);
+  check('Gmail: opens a PGP/MIME email in one click', shownEmail.includes('Sealed text') && shownEmail.includes('page.html'), shownEmail);
+  check('says the From line proves nothing', shownEmail.includes('prove who sent it'), shownEmail);
 
-    // Gmail opens links itself, in a tab. This page tries the same with Save.
-    await run(() => { document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href]'); if (a) { e.preventDefault(); document.body.dataset.caught = a.href; } }, true); });
-    const tabs = async () => (await cmd('WebDriver:GetWindowHandles')).length;
-    const before = await tabs();
-    await click('Save');
-    const saved = await until('download', async () => readdirSync(downloads).includes('page.html') && readFileSync(join(downloads, 'page.html'), 'utf8')).catch(() => '');
-    check('Save downloads the file as it was', saved === EVIL, saved);
-    check('the page cannot catch Save, and no tab opens', !(await run(() => document.body.dataset.caught)) && (await tabs()) === before);
+  // Gmail opens links itself, in a tab. This page tries the same with Save.
+  await run(() => { document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href]'); if (a) { e.preventDefault(); document.body.dataset.caught = a.href; } }, true); });
+  const tabs = async () => (await cmd('WebDriver:GetWindowHandles')).length;
+  const before = await tabs();
+  await click('Save');
+  const saved = await until('download', async () => readdirSync(downloads).includes('page.html') && readFileSync(join(downloads, 'page.html'), 'utf8')).catch(() => '');
+  check('Save downloads the file as it was', saved === EVIL, saved);
+  check('the page cannot catch Save, and no tab opens', !(await run(() => document.body.dataset.caught)) && (await tabs()) === before);
 
-    await go('https://mail.google.com/mime-elsewhere');
-    await until('elsewhere button', async () => (await button())?.shown);
-    await click('Decrypt');
-    const elsewhere = await until('elsewhere', async () => { const t = await dialog(); return /Hidden subject|Could not fetch/.test(t) && t; });
-    check('Gmail: follows a download to another Google address', elsewhere.includes('Sealed text'), elsewhere);
+  await go('https://mail.google.com/mime-elsewhere');
+  await until('elsewhere button', async () => (await button())?.shown);
+  await click('Decrypt');
+  const elsewhere = await until('elsewhere', async () => { const t = await dialog(); return /Hidden subject|Could not fetch/.test(t) && t; });
+  check('Gmail: follows a download to another Google address', elsewhere.includes('Sealed text'), elsewhere);
 
-    await go('https://mail.google.com/mime-links');
-    await until('links button', async () => (await button())?.shown);
-    await click('Decrypt');
-    const linked = await until('linked', async () => { const t = await dialog(); return /Hidden subject|Could not|Nothing/.test(t) && t; });
-    check('Gmail: finds the attachment by its link', linked.includes('Sealed text'), linked);
-    await click('Close');
-    await sleep(300);
-    check('and opens it only once', (await dialog()) === '', await dialog());
+  await go('https://mail.google.com/mime-links');
+  await until('links button', async () => (await button())?.shown);
+  await click('Decrypt');
+  const linked = await until('linked', async () => { const t = await dialog(); return /Hidden subject|Could not|Nothing/.test(t) && t; });
+  check('Gmail: finds the attachment by its link', linked.includes('Sealed text'), linked);
+  await click('Close');
+  await sleep(300);
+  check('and opens it only once', (await dialog()) === '', await dialog());
 
-    await go('https://www.icloud.com/mail/real-mime');
-    await until('icloud mime button', async () => (await button())?.shown);
-    await has([0, 0], 'encrypted.asc');
-    await sleep(500);
-    await click('Decrypt');
-    check('iCloud: spots encrypted.asc and says what to do', await until('steps', async () => (await dialog()).includes('Click encrypted.asc in the email')));
-    await click('Choose file');
-    await until('file box', () => ui(function () { return Boolean(this.querySelector('input[type=file]')); }));
-    await ui(function (body) {
-      const input = this.querySelector('input[type=file]');
-      input.mozSetFileArray([new input.ownerDocument.defaultView.File([body], 'encrypted (1).asc')]);
-      this.querySelector('.dialog .primary').click();
-    }, sealed);
-    check('iCloud: opens the chosen file', (await until('chosen email', opened)).includes('Sealed text'));
-  }
+  await go('https://www.icloud.com/mail/real-mime');
+  await until('icloud mime button', async () => (await button())?.shown);
+  await has([0, 0], 'encrypted.asc');
+  await sleep(500);
+  await click('Decrypt');
+  check('iCloud: spots encrypted.asc and says what to do', await until('steps', async () => (await dialog()).includes('Click encrypted.asc in the email')));
+  await click('Choose file');
+  await until('file box', () => ui(function () { return Boolean(this.querySelector('input[type=file]')); }));
+  await ui(function (body) {
+    const input = this.querySelector('input[type=file]');
+    input.mozSetFileArray([new input.ownerDocument.defaultView.File([body], 'encrypted (1).asc')]);
+    this.querySelector('.dialog .primary').click();
+  }, sealed);
+  check('iCloud: opens the chosen file', (await until('chosen email', opened)).includes('Sealed text'));
 
   if (OUTLOOK) {
     await go(`moz-extension://${info.host}/options.html`);

@@ -6,7 +6,6 @@
 //   node scripts/build.mjs --firefox   Firefox and its relatives: build/firefox/ and a zip
 //
 // Set GPGMAIL_PREVIEW=1 to turn on unfinished features, for testing only.
-// GPGMAIL_MIME=1 turns on just one of them, reading PGP/MIME emails.
 // GPGMAIL_OUTLOOK=1 turns on just Outlook on the web, which previews include too.
 // GPGMAIL_YAHOO=1 does the same for Yahoo Mail.
 import * as esbuild from 'esbuild';
@@ -17,11 +16,10 @@ import { OUTLOOK_ORIGINS } from '../src/outlook-hosts.js';
 const browser = ['chromium', 'firefox'].find((name) => process.argv.includes(`--${name}`)) || 'safari';
 const store = browser !== 'safari'; // published in an extension store
 const preview = process.env.GPGMAIL_PREVIEW === '1';
-const mime = preview || process.env.GPGMAIL_MIME === '1';
 const outlook = preview || process.env.GPGMAIL_OUTLOOK === '1';
 const yahoo = preview || process.env.GPGMAIL_YAHOO === '1';
-const testing = preview || mime || outlook || yahoo;
-const STORE_DIR = `build/${browser}${preview ? '-preview' : `${mime ? '-mime' : ''}${outlook ? '-outlook' : ''}${yahoo ? '-yahoo' : ''}`}`;
+const testing = preview || outlook || yahoo;
+const STORE_DIR = `build/${browser}${preview ? '-preview' : `${outlook ? '-outlook' : ''}${yahoo ? '-yahoo' : ''}`}`;
 
 const options = {
   entryPoints: {
@@ -38,9 +36,9 @@ const options = {
   // Read these directly where they're used, not through a shared constant, or
   // esbuild can't leave the switched-off code out of the store packages.
   // __PREVIEW__ covers encrypting, signing, files, public keys and signature
-  // checks. __MIME__ covers reading PGP/MIME emails, and is on in previews too.
+  // checks.
   // __OUTLOOK__ covers Outlook on the web and __YAHOO__ Yahoo Mail, both on in previews too.
-  define: { 'globalThis.__STORE__': String(store), 'globalThis.__PREVIEW__': String(preview), 'globalThis.__MIME__': String(mime), 'globalThis.__OUTLOOK__': String(outlook), 'globalThis.__YAHOO__': String(yahoo) },
+  define: { 'globalThis.__STORE__': String(store), 'globalThis.__PREVIEW__': String(preview), 'globalThis.__OUTLOOK__': String(outlook), 'globalThis.__YAHOO__': String(yahoo) },
   minify: false,
   minifySyntax: store, // drops switched-off code from the store package
   legalComments: 'linked',
@@ -88,7 +86,7 @@ async function buildForStore() {
   manifest.description = 'Decrypt PGP-encrypted messages in Gmail\u2122 and iCloud Mail. Your private key stays on your computer.';
   delete manifest.host_permissions; // only used by Safari's update check
   manifest.action = { default_title: 'GPG for Gmail settings' }; // toolbar button, opens settings
-  if (testing) manifest.name = `GPG for Gmail\u2122 (${preview ? 'test build' : `${[mime && 'PGP/MIME', outlook && 'Outlook', yahoo && 'Yahoo'].filter(Boolean).join(' and ')} test build`})`;
+  if (testing) manifest.name = `GPG for Gmail\u2122 (${preview ? 'test build' : `${[outlook && 'Outlook', yahoo && 'Yahoo'].filter(Boolean).join(' and ')} test build`})`;
   writeFileSync(`${STORE_DIR}/manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`);
 
   // The pages are written for Safari on a Mac. Swap the parts that differ.

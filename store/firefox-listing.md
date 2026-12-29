@@ -46,7 +46,8 @@ PRIVATE BY DESIGN
 
 GOOD TO KNOW
 • You need your own PGP private key.
-• It decrypts messages that appear as text in the email, starting with "-----BEGIN PGP MESSAGE-----". It doesn't open encrypted attachments.
+• It decrypts messages that appear as text in the email, starting with "-----BEGIN PGP MESSAGE-----".
+• It opens PGP/MIME email (an attachment called encrypted.asc) and shows the subject, body as plain text, and attachments. In iCloud Mail you download that attachment and choose it. It doesn't open other encrypted files.
 • It only decrypts. It doesn't encrypt or sign email.
 • Your private key is saved in your browser's extension storage. Protect it with a strong passphrase, and only use the add-on on a computer you trust.
 
@@ -70,11 +71,11 @@ A support email is optional and would be public.
 ## Notes for reviewers
 
 ```text
-The add-on finds PGP message blocks on mail.google.com, and on iCloud Mail if the user turns it on, and decrypts them on the user's computer. It makes no network requests. The one fetch() call, in content.js, belongs to the switched-off attachment feature described below and is never reached in this package.
+The add-on finds PGP message blocks on mail.google.com, and on iCloud Mail if the user turns it on, and decrypts them on the user's computer. For PGP/MIME email on Gmail, content.js fetches the open email's encrypted.asc attachment from Gmail itself, when the user clicks Decrypt. It makes no other network requests.
 
 BUILD: see BUILD-FIREFOX.md in the source package (npm ci, then npm run firefox). The bundled libraries are openpgp 6.3.3 and postal-mime 4.2.1, unmodified from npm.
 
-UNFINISHED CODE: the source includes encryption, signing and attachment features that are not released. A build flag keeps them off in this package.
+UNFINISHED CODE: the source includes encryption, signing and file features that are not released. A build flag keeps them off in this package.
 
 TO TEST
 Test files: https://github.com/jaxonashton/GPG-for-Gmail/tree/master/store

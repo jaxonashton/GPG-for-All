@@ -206,10 +206,10 @@ async function handleFrameResults({ frameId, results }, sender) {
 
 const handlers = {
   decrypt: handleDecrypt,
+  decryptAny: handleDecryptAny,
   askFrames: handleAskFrames,
   frameMessages: handleFrameMessages,
   frameResults: handleFrameResults,
-  ...(globalThis.__MIME__ && { decryptAny: handleDecryptAny }),
   ...(globalThis.__PREVIEW__ && {
     encrypt: handleEncrypt,
     encryptFile: handleEncryptFile,

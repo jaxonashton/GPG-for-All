@@ -9,12 +9,12 @@
 #   sh scripts/build-safari-clt.sh --dmg      also make build/GPGmail-<version>.dmg, the styled installer
 #
 # Set GPGMAIL_PREVIEW=1 to turn on unfinished features, for testing only, or
-# GPGMAIL_MIME=1 for just reading PGP/MIME emails, or GPGMAIL_OUTLOOK=1 (Outlook
+# GPGMAIL_OUTLOOK=1 (Outlook
 # on the web) or GPGMAIL_YAHOO=1 for just that email service.
 set -e
 
-if { [ "$GPGMAIL_PREVIEW" = "1" ] || [ "$GPGMAIL_MIME" = "1" ] || [ "$GPGMAIL_OUTLOOK" = "1" ] || [ "$GPGMAIL_YAHOO" = "1" ]; } && { [ "$1" = "--zip" ] || [ "$1" = "--dmg" ]; }; then
-  echo "Test builds can't be packaged for release. Unset GPGMAIL_PREVIEW, GPGMAIL_MIME, GPGMAIL_OUTLOOK and GPGMAIL_YAHOO." >&2
+if { [ "$GPGMAIL_PREVIEW" = "1" ] || [ "$GPGMAIL_OUTLOOK" = "1" ] || [ "$GPGMAIL_YAHOO" = "1" ]; } && { [ "$1" = "--zip" ] || [ "$1" = "--dmg" ]; }; then
+  echo "Test builds can't be packaged for release. Unset GPGMAIL_PREVIEW, GPGMAIL_OUTLOOK and GPGMAIL_YAHOO." >&2
   exit 1
 fi
 cd "$(dirname "$0")/.."

@@ -9,8 +9,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Unfinished features must never be packaged for release.
-if [ "${GPGMAIL_PREVIEW:-}" = "1" ] || [ "${GPGMAIL_MIME:-}" = "1" ]; then
-  echo "Test builds can't be packaged for release. Unset GPGMAIL_PREVIEW and GPGMAIL_MIME." >&2
+if [ "${GPGMAIL_PREVIEW:-}" = "1" ]; then
+  echo "Test builds can't be packaged for release. Unset GPGMAIL_PREVIEW." >&2
   exit 1
 fi
 if [ "${1:-}" = "--chromium" ]; then

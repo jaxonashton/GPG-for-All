@@ -365,16 +365,12 @@ function findEncryptedElements() {
 
 async function decryptPage() {
   const elements = findEncryptedElements();
-  const attachments = globalThis.__MIME__ ? findMimeAttachments() : [];
+  const attachments = findMimeAttachments();
   frameQueue.length = 0;
   const inFrames = !IS_GMAIL && (await send({ type: 'askFrames' })).found;
   const seeMore = IS_GMAIL ? '' : IS_OUTLOOK || IS_YAHOO ? ' If part of the email is folded away, open it first.'
     : ' If part of the email is folded away, click See More first.';
-  if (!globalThis.__MIME__ && elements.length === 0 && !inFrames) {
-    await showMessage('Nothing to decrypt', `Open an email that contains a PGP message, then click Decrypt.${seeMore}`);
-    return;
-  }
-  const state = { showsMime: globalThis.__MIME__ && !IS_GMAIL && showsMimeAttachment() };
+  const state = { showsMime: !IS_GMAIL && showsMimeAttachment() };
   if (elements.length === 0 && attachments.length === 0 && !inFrames && !state.showsMime) {
     const choose = await confirm('Nothing to decrypt',
       `No PGP message found on this page.${seeMore} If the email came with an attachment called encrypted.asc${globalThis.__PREVIEW__ ? ' or a .pgp file' : ''}, download it and choose it here.`,
@@ -392,7 +388,7 @@ async function decryptPage() {
     if (!(await decryptAttachment(attachment, state))) return;
   }
   // iCloud doesn't put an attachment's address on the page, so people download it.
-  if (globalThis.__MIME__ && state.showsMime) {
+  if (state.showsMime) {
     const choose = await confirm('One more step',
       'This email is sealed inside its encrypted.asc attachment. Click encrypted.asc in the email to download it, then choose the downloaded file here.',
       'Choose file\u2026');
@@ -450,7 +446,7 @@ if (!IS_GMAIL) {
       if (message.type === 'frameMessages') frameQueue.push(message);
     } else if (message.type === 'findMessages') {
       frameElements = findEncryptedElements();
-      const mime = globalThis.__MIME__ && showsMimeAttachment();
+      const mime = showsMimeAttachment();
       if (frameElements.length === 0 && !mime) return; // stay silent, so another frame's answer counts
       send({ type: 'frameMessages', messages: frameElements.map((el) => extractPGP(el.innerText)), mime });
       sendResponse(true);

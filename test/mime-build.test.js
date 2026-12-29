@@ -1,10 +1,9 @@
-// A build with only PGP/MIME reading on: it opens emails, and nothing else.
+// Normal builds read PGP/MIME emails, but don't decrypt other files or check signatures.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as openpgp from 'openpgp';
 
 const { privateKey, publicKey } = await openpgp.generateKey({ type: 'ecc', curve: 'curve25519Legacy', userIDs: [{ email: 'me@example.com' }], format: 'armored' });
-globalThis.__MIME__ = true;
 let listener;
 globalThis.browser = {
   runtime: {

@@ -34,7 +34,8 @@ PRIVATE BY DESIGN
 
 GOOD TO KNOW
 • You need your own PGP private key.
-• It decrypts messages that appear as text in the email, starting with "-----BEGIN PGP MESSAGE-----". It doesn't open encrypted attachments.
+• It decrypts messages that appear as text in the email, starting with "-----BEGIN PGP MESSAGE-----".
+• It opens PGP/MIME email (an attachment called encrypted.asc) and shows the subject, body as plain text, and attachments. In iCloud Mail you download that attachment and choose it. It doesn't open other encrypted files.
 • It only decrypts. It doesn't encrypt or sign email.
 • Your private key is saved in your browser's extension storage. Protect it with a strong passphrase, and only use the extension on a computer you trust.
 
@@ -62,7 +63,7 @@ Gmail is a trademark of Google LLC. iCloud is a trademark of Apple Inc. This ext
 **Single purpose**
 
 ```text
-Decrypts PGP-encrypted messages that the user opens in Gmail or iCloud Mail, using the user's own private key, on the user's computer.
+Decrypts PGP-encrypted messages and PGP/MIME email that the user opens in Gmail or iCloud Mail, using the user's own private key, on the user's computer.
 ```
 
 **Why it needs `storage`**
@@ -74,7 +75,7 @@ Saves the user's PGP private key so they don't have to paste it each time, and t
 **Why it needs access to `mail.google.com`**
 
 ```text
-The extension adds a Decrypt button to Gmail. When the user clicks it, the extension finds PGP message blocks in the open email and replaces them with the decrypted text. It runs on no other site unless the user turns one on.
+The extension adds a Decrypt button to Gmail. When the user clicks it, the extension finds PGP message blocks in the open email and replaces them with the decrypted text. For PGP/MIME email, it fetches the email's encrypted.asc attachment from Gmail and shows the decrypted email. It runs on no other site unless the user turns one on.
 ```
 
 **Why it needs `scripting`**
@@ -94,8 +95,8 @@ These are the sites that show iCloud Mail. Access is requested only when the use
 **Data use.** Nothing leaves the computer, but the extension does handle this data, so disclose it:
 
 - [x] **Authentication information:** the private key and passphrase
-- [x] **Personal communications:** the text of encrypted emails
-- [x] **Website content:** the PGP blocks it reads from the Gmail page
+- [x] **Personal communications:** the text and attachments of encrypted emails
+- [x] **Website content:** the PGP blocks and encrypted.asc attachments it reads from the email page
 - [ ] Leave the other types unticked.
 
 Read the three statements about selling, transferring and using data before you tick them. They match how the extension works today: data isn't sold or transferred, isn't used for anything beyond decrypting, and isn't used for credit or lending decisions.

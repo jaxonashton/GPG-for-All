@@ -21,6 +21,7 @@ In Safari, Chrome and Firefox:
 3. In Gmail, open a test email and click **Decrypt**. The message appears.
 4. Enter a wrong passphrase. You get a clear error.
 5. Turn on iCloud Mail in the settings, then repeat step 3 there.
-6. Once Yahoo Mail is released, turn it on in the settings, then repeat step 3 there.
+6. Send yourself a PGP/MIME test email with an attachment (Thunderbird can make one). In Gmail, click **Decrypt**: the subject, body and attachment appear, and **Save** downloads the file. In iCloud Mail, download `encrypted.asc` when asked and choose it.
+7. Once Yahoo Mail is released, turn it on in the settings, then repeat step 3 there.
 
 Also try any feature that is new in this release on the real site.

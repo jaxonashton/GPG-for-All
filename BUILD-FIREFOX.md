@@ -32,4 +32,4 @@ It then copies the pages and icons from `extension/` and adjusts the manifest an
 
 ## Unfinished features
 
-The source also contains code for encrypting, signing, files, PGP/MIME, public keys and signature checks. These features aren't released. They run only in test builds made with `GPGMAIL_PREVIEW=1`, and the published add-on only decrypts.
+The source also contains code for encrypting, signing, files, public keys and signature checks. These features aren't released. They run only in test builds made with `GPGMAIL_PREVIEW=1`, and the published add-on only decrypts and reads email.

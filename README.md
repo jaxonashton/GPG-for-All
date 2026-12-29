@@ -40,6 +40,15 @@ Gmail is on when you install it. To use iCloud Mail, tick it on the welcome page
 
 It only decrypts. It can't encrypt or sign.
 
+## Read PGP/MIME email
+
+Some mail programs send encrypted email as PGP/MIME: the message arrives nearly empty, with the real email (subject, body and attachments) sealed inside an attachment called `encrypted.asc`.
+
+- **In Gmail,** click **Decrypt**. GPG for Gmail fetches that attachment, decrypts it and shows the subject, sender, body and attachments in its own window. Each attachment has a Save button.
+- **In iCloud Mail,** click **Decrypt**, then click `encrypted.asc` in the email to download it, and choose the downloaded file.
+
+The body is always shown as plain text. The From line comes from whoever wrote the message, so it doesn't prove who sent it, and signatures aren't checked. It can read PGP/MIME but can't send it.
+
 ## Download
 
 ### Chrome
