@@ -8,6 +8,8 @@ This file and the [changelog page](https://jaxonashton.github.io/apps/gpg-for-gm
 
 ## Unreleased
 
+## 2.2.0 - 2026-12-29
+
 ### New
 
 - Read PGP/MIME email, with its subject, body and attachments.
