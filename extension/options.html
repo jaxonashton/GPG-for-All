@@ -11,7 +11,7 @@
     #services label { margin: 8px 0; }
     label { display: block; font-weight: 600; margin: 14px 0 6px; }
     label.inline { font-weight: normal; display: flex; gap: 6px; align-items: center; }
-    textarea, input[type=password] { width: 100%; box-sizing: border-box; font: 12px ui-monospace, Menlo, monospace; padding: 8px; }
+    textarea, input[type=password], input[type=email] { width: 100%; box-sizing: border-box; font: 12px ui-monospace, Menlo, monospace; padding: 8px; }
     textarea { height: 180px; }
     .hint { color: #666; font-size: 12px; margin: 4px 0 0; }
     code { background: rgba(127,127,127,.15); padding: 1px 4px; border-radius: 3px; }
@@ -54,7 +54,15 @@
 
   <div data-preview="on" hidden>
   <h1>Recipients' public keys</h1>
-  <p class="hint">To encrypt an email, GPG for Gmail needs the recipient's public key. Keys stay on this computer; nothing is looked up online.</p>
+  <p class="hint">To encrypt an email, GPG for Gmail needs the recipient's public key. Saved keys stay on this computer. Nothing is looked up online unless you search.</p>
+  <form id="findform">
+    <label for="findemail">Find a key by email address</label>
+    <input id="findemail" type="email" required autocomplete="off" placeholder="name@example.com">
+    <p class="hint">Asks the address's own domain first (Web Key Directory), then keys.openpgp.org. They see which address you searched for.</p>
+    <button type="submit">Find key</button>
+  </form>
+  <p id="findstatus"></p>
+  <div id="findresults"></div>
   <ul id="pubkeys"></ul>
   <form id="pubform">
     <label for="pubkey">Add public key(s)</label>

@@ -16,7 +16,7 @@ globalThis.browser = {
 await import('../src/background.js');
 
 test('unfinished features are off', () => {
-  for (const type of ['encrypt', 'encryptFile', 'sign', 'listPublicKeys', 'addPublicKeys', 'removePublicKey']) {
+  for (const type of ['encrypt', 'encryptFile', 'sign', 'listPublicKeys', 'addPublicKeys', 'removePublicKey', 'findKey']) {
     assert.equal(listener({ type }, { id: 'test' }, () => {}), false, type);
   }
 });

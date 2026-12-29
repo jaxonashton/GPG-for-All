@@ -184,7 +184,32 @@ function setSubject(input, value) {
   input.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
+// Offers to look up each missing key, showing what was found before saving it.
+async function findMissingKeys(emails) {
+  let saved = 0;
+  for (const email of emails) {
+    const res = await send({ type: 'findKey', email });
+    const key = res.keys?.find((k) => !k.conflict && !k.saved);
+    if (!key) {
+      const why = res.error?.message || `No key found for ${email}. You can search again or paste their key in settings.`;
+      if (await confirm('No key saved', why, 'Open settings')) await send({ type: 'openOptions' });
+      return;
+    }
+    const detail = `${key.userIDs.join(', ')}. Fingerprint: ${key.fingerprint.replace(/(.{4})/g, '$1 ').trim()}. Found in ${res.source}. Check the fingerprint with them before you rely on it.`;
+    if (!await confirm(`Save this key for ${email}?`, detail, 'Save key')) return;
+    const added = await send({ type: 'addPublicKeys', armored: key.armored });
+    if (added.error) return showMessage('Could not save the key', added.error.message);
+    saved++;
+  }
+  if (saved) await showMessage('Key saved', 'Click Encrypt / Sign again.');
+}
+
 async function showProtectError(error) {
+  if (globalThis.__PREVIEW__ && error.code === 'MISSING_KEYS') {
+    const who = error.missing.join(', ');
+    if (await confirm('No public key saved', `There is no saved key for ${who}. Search their domain and keys.openpgp.org?`, 'Find key')) await findMissingKeys(error.missing);
+    return;
+  }
   if (error.code === 'MISSING_KEYS' || error.code === 'NO_KEY') {
     const detail = error.code === 'NO_KEY'
       ? 'Add your private key in GPG for Gmail settings first.'

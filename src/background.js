@@ -12,6 +12,7 @@ import { toBase64, fromBase64 } from './bytes.js';
 import { looksLikeMime, parseMime } from './mime.js';
 import { checkForUpdate } from './update.js';
 import { sessionKey } from './session-key.js';
+import { findKeys } from './key-lookup.js';
 import { listServices, registerScripts, setService } from './services.js';
 
 let unlockedKey = null; // kept in memory only, dropped when the browser unloads the worker
@@ -136,6 +137,24 @@ async function handleRemovePublicKey({ fingerprint }) {
   return handleListPublicKeys();
 }
 
+// Looks a key up online. Saving it is a separate step, once the user has seen it.
+async function handleFindKey({ email }) {
+  const { keys, source, unreached } = await findKeys(email, (...args) => fetch(...args));
+  const wanted = String(email).trim().toLowerCase();
+  const saved = (await loadPublicKeys()).filter((k) => keyEmails(k).includes(wanted)).map((k) => k.getFingerprint());
+  return {
+    source,
+    unreached,
+    keys: keys.map((key) => ({
+      ...describePublicKey(key),
+      armored: key.armor(),
+      saved: saved.includes(key.getFingerprint()),
+      // Another key is already saved for this address, and would still be used.
+      conflict: saved.length > 0 && !saved.includes(key.getFingerprint()),
+    })),
+  };
+}
+
 // Your own public key is derived from the saved private key; it is always an
 // encryption recipient so you can read your own sent copy.
 async function getOwnPublicKey() {
@@ -216,6 +235,7 @@ const handlers = {
     sign: handleSign,
     listPublicKeys: handleListPublicKeys,
     addPublicKeys: handleAddPublicKeys,
+    findKey: handleFindKey,
     removePublicKey: handleRemovePublicKey,
   }),
   saveKey: handleSaveKey,

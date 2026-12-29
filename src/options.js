@@ -1,4 +1,4 @@
-import { send } from './browser-api.js';
+import { api, send } from './browser-api.js';
 
 const $ = (id) => document.getElementById(id);
 const status = $('status');
@@ -98,6 +98,59 @@ $('pubform').addEventListener('submit', async (e) => {
   showPublicKeys(res.keys);
 });
 
-if (globalThis.__PREVIEW__) send({ type: 'listPublicKeys' }).then((res) => { if (!res.error) showPublicKeys(res.keys); });
+if (globalThis.__PREVIEW__) {
+  send({ type: 'listPublicKeys' }).then((res) => { if (!res.error) showPublicKeys(res.keys); });
+  $('findform').addEventListener('submit', (e) => {
+    e.preventDefault();
+    findKey($('findemail').value.trim());
+  });
+}
+
+async function findKey(email) {
+  const status = $('findstatus');
+  const results = $('findresults');
+  const say = (text, isError) => { status.textContent = text; status.className = isError ? 'error' : 'ok'; };
+  results.replaceChildren();
+  say('Searching\u2026');
+  const res = await send({ type: 'findKey', email });
+  if (res.error) return say(res.error.message, true);
+  say(res.keys.length ? `Found in ${res.source}. Check the fingerprint with them before you rely on it.` : `No key found for ${email}.`, !res.keys.length);
+
+  for (const key of res.keys) {
+    const box = document.createElement('p');
+    box.style.whiteSpace = 'pre-wrap';
+    box.textContent = `${key.userIDs.join(', ')}\nFingerprint: ${key.fingerprint.replace(/(.{4})/g, '$1 ').trim()}\n`;
+    if (key.saved) box.append('Already saved.');
+    else if (key.conflict) box.append('You already have a different key saved for this address. To use this one, remove the old one first.');
+    else {
+      const save = document.createElement('button');
+      save.type = 'button';
+      save.textContent = 'Save this key';
+      save.addEventListener('click', async () => {
+        const added = await send({ type: 'addPublicKeys', armored: key.armored });
+        if (added.error) return say(added.error.message, true);
+        save.replaceWith('Saved.');
+        showPublicKeys(added.keys);
+      });
+      box.append(save);
+    }
+    results.append(box);
+  }
+
+  // Only the store builds can ask for one more site.
+  if (globalThis.__STORE__ && res.unreached) {
+    const domain = email.split('@')[1].toLowerCase();
+    const origins = [`https://openpgpkey.${domain}/*`, `https://${domain}/*`];
+    if (await api.permissions.contains({ origins })) return;
+    const allow = document.createElement('button');
+    allow.type = 'button';
+    allow.textContent = `Also check ${domain}'s own directory`;
+    // The browser only asks from directly inside a click.
+    allow.addEventListener('click', async () => {
+      if (await api.permissions.request({ origins })) findKey(email);
+    });
+    results.append(allow);
+  }
+}
 
 refresh();

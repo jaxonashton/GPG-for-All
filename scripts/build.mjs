@@ -71,6 +71,8 @@ async function buildForStore() {
   manifest.content_scripts = [gmail];
   manifest.optional_host_permissions = others.flatMap((script) => script.matches);
   manifest.permissions.push('scripting');
+  // Finding a key: some domains only answer once the user allows their site.
+  if (preview) manifest.optional_host_permissions.push('https://*/*');
   // Google allows "for Gmail" with the trademark sign, but not names built from its marks.
   manifest.name = 'GPG for Gmail\u2122';
   manifest.description = 'Decrypt PGP-encrypted messages in Gmail\u2122, iCloud Mail, Outlook and Yahoo Mail. Your private key stays on your computer.';
