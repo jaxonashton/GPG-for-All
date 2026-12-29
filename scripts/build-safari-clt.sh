@@ -9,11 +9,12 @@
 #   sh scripts/build-safari-clt.sh --dmg      also make build/GPGmail-<version>.dmg, the styled installer
 #
 # Set GPGMAIL_PREVIEW=1 to turn on unfinished features, for testing only, or
-# GPGMAIL_MIME=1 for just reading PGP/MIME emails.
+# GPGMAIL_MIME=1 for just reading PGP/MIME emails, or GPGMAIL_OUTLOOK=1 for just
+# Outlook on the web.
 set -e
 
-if { [ "$GPGMAIL_PREVIEW" = "1" ] || [ "$GPGMAIL_MIME" = "1" ]; } && { [ "$1" = "--zip" ] || [ "$1" = "--dmg" ]; }; then
-  echo "Test builds can't be packaged for release. Unset GPGMAIL_PREVIEW and GPGMAIL_MIME." >&2
+if { [ "$GPGMAIL_PREVIEW" = "1" ] || [ "$GPGMAIL_MIME" = "1" ] || [ "$GPGMAIL_OUTLOOK" = "1" ]; } && { [ "$1" = "--zip" ] || [ "$1" = "--dmg" ]; }; then
+  echo "Test builds can't be packaged for release. Unset GPGMAIL_PREVIEW, GPGMAIL_MIME and GPGMAIL_OUTLOOK." >&2
   exit 1
 fi
 cd "$(dirname "$0")/.."
@@ -72,6 +73,16 @@ universal "$APP/Contents/MacOS/GPGmail"
 
 # The web extension itself: manifest, scripts, options page, icons.
 rsync -a --exclude '*.LEGAL.txt' extension/ "$APPEX/Contents/Resources/"
+# Outlook isn't in the manifest until it's released.
+if [ "$GPGMAIL_PREVIEW" = "1" ] || [ "$GPGMAIL_OUTLOOK" = "1" ]; then
+  node --input-type=module -e '
+    import fs from "fs";
+    import { OUTLOOK_ORIGINS } from "./src/outlook-hosts.js";
+    const file = process.argv[1], manifest = JSON.parse(fs.readFileSync(file));
+    manifest.content_scripts.push({ ...manifest.content_scripts.at(-1), matches: OUTLOOK_ORIGINS });
+    fs.writeFileSync(file, JSON.stringify(manifest, null, 2));
+  ' "$APPEX/Contents/Resources/manifest.json"
+fi
 
 # App icon from the extension's PNGs.
 ICONSET="$OUT/AppIcon.iconset"
