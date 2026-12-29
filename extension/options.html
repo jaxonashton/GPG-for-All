@@ -54,7 +54,7 @@
 
   <div data-preview="on" hidden>
   <h1>Recipients' public keys</h1>
-  <p class="hint">To encrypt an email, GPG for Gmail needs the recipient's public key. Saved keys stay on this computer. Nothing is looked up online unless you search.</p>
+  <p class="hint">To encrypt an email, GPG for Gmail needs the recipient's public key. Saved keys stay on this computer unless you turn on sync. Nothing is looked up online unless you search.</p>
   <form id="findform">
     <label for="findemail">Find a key by email address</label>
     <input id="findemail" type="email" required autocomplete="off" placeholder="name@example.com">
@@ -71,6 +71,30 @@
     <button type="submit">Add key</button>
   </form>
   <p id="pubstatus"></p>
+
+  <h1>Sync and backup</h1>
+  <div id="syncbox" hidden>
+    <label class="inline"><input id="sync" type="checkbox"> Sync my email services and saved public keys with my browser account</label>
+    <p class="hint">Your browser sends them to Google or Mozilla so they reach your other computers. Your private key and passphrase are never synced.</p>
+  </div>
+  <form id="backupform">
+    <label for="backuppassword">Backup password</label>
+    <input id="backuppassword" type="password" required minlength="10" autocomplete="new-password">
+    <label for="backupagain">Type it again</label>
+    <input id="backupagain" type="password" required autocomplete="new-password">
+    <label class="inline"><input id="backupkey" type="checkbox"> Include my private key</label>
+    <p class="hint">Anyone with the file and this password can read it. If you forget the password, the file can't be opened.</p>
+    <button type="submit">Save backup file</button>
+  </form>
+  <form id="restoreform">
+    <label for="restorefile">Restore from a backup file</label>
+    <input id="restorefile" type="file" accept=".asc" required>
+    <label for="restorepassword">Its backup password</label>
+    <input id="restorepassword" type="password" required autocomplete="off">
+    <label class="inline" id="replacebox" hidden><input id="replacekey" type="checkbox"> Replace the private key saved here</label>
+    <button type="submit">Restore</button>
+  </form>
+  <p id="backupstatus"></p>
   </div>
   <script src="dist/options.js"></script>
   <script src="dist/services-form.js"></script>

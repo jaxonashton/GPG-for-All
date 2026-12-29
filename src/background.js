@@ -13,10 +13,25 @@ import { looksLikeMime, parseMime } from './mime.js';
 import { checkForUpdate } from './update.js';
 import { sessionKey } from './session-key.js';
 import { findKeys } from './key-lookup.js';
+import { makeSync } from './sync.js';
+import { makeBackup, readBackup } from './backup.js';
 import { listServices, registerScripts, setService } from './services.js';
 
 let unlockedKey = null; // kept in memory only, dropped when the browser unloads the worker
 const session = sessionKey(globalThis.__STORE__ ? api.storage.session : undefined);
+
+// Safari keeps "sync" on one computer, so only the store builds offer it.
+const sync = makeSync(api.storage.local, globalThis.__STORE__ ? api.storage.sync : undefined);
+
+// A change is already saved here, so failing to copy it must not undo it.
+async function copyOut(change) {
+  try {
+    await change();
+    return {};
+  } catch (err) {
+    return { syncProblem: `Saved on this computer, but not synced: ${err.message}` };
+  }
+}
 
 async function getSettings() {
   return api.storage.local.get(['privateKey', 'passphrase']);
@@ -120,21 +135,23 @@ async function handleAddPublicKeys({ armored }) {
   const existing = await loadPublicKeys();
   const have = new Set(existing.map((k) => k.getFingerprint()));
   const stored = existing.map((k) => k.armor());
-  let added = 0;
+  const added = [];
   for (const key of incoming) {
     if (have.has(key.getFingerprint())) continue;
     have.add(key.getFingerprint());
     stored.push(key.armor());
-    added++;
+    added.push(key);
   }
   await api.storage.local.set({ publicKeys: stored });
-  return { ...(await handleListPublicKeys()), added };
+  const problem = await copyOut(() => sync.pushKeys(added));
+  return { ...(await handleListPublicKeys()), added: added.length, ...problem };
 }
 
 async function handleRemovePublicKey({ fingerprint }) {
   const kept = (await loadPublicKeys()).filter((k) => k.getFingerprint().toUpperCase() !== fingerprint);
   await api.storage.local.set({ publicKeys: kept.map((k) => k.armor()) });
-  return handleListPublicKeys();
+  const problem = await copyOut(() => sync.forgetKey(fingerprint));
+  return { ...(await handleListPublicKeys()), ...problem };
 }
 
 // Looks a key up online. Saving it is a separate step, once the user has seen it.
@@ -153,6 +170,57 @@ async function handleFindKey({ email }) {
       conflict: saved.length > 0 && !saved.includes(key.getFingerprint()),
     })),
   };
+}
+
+async function handleGetSync() {
+  return { available: Boolean(globalThis.__STORE__ && api.storage.sync), on: await sync.isOn() };
+}
+
+async function handleSetSync({ on }) {
+  await sync.turn(on);
+  await registerScripts();
+  return handleGetSync();
+}
+
+async function pullSynced() {
+  try {
+    if (await sync.pull()) await registerScripts();
+  } catch (err) {
+    console.warn('GPG for Gmail could not read synced settings:', err.message);
+  }
+}
+
+async function handleExportBackup({ password, includePrivateKey }) {
+  const { services, publicKeys, privateKey } = await api.storage.local.get(['services', 'publicKeys', 'privateKey']);
+  if (includePrivateKey && !privateKey) throw codedError('NO_KEY', 'There is no private key to include.');
+  return { data: await makeBackup({ services, publicKeys, privateKey: includePrivateKey ? privateKey : undefined }, password) };
+}
+
+async function handleRestoreBackup({ data, password, replaceKey }) {
+  const backup = await readBackup(data, password);
+  const current = (await getSettings()).privateKey;
+  const incoming = backup.privateKey;
+  const differs = current && incoming
+    && (await openpgp.readPrivateKey({ armoredKey: current })).getFingerprint() !== incoming.getFingerprint();
+  if (differs && !replaceKey) throw codedError('KEY_EXISTS', 'A different private key is already saved here. Tick the box to replace it, then restore again.');
+
+  let added = 0;
+  let problem = {};
+  for (const key of backup.publicKeys) {
+    const res = await handleAddPublicKeys({ armored: key.armor() });
+    added += res.added;
+    if (res.syncProblem) problem = { syncProblem: res.syncProblem };
+  }
+  const { services = {} } = await api.storage.local.get('services');
+  await api.storage.local.set({ services: { ...services, ...backup.services } });
+  Object.assign(problem, await copyOut(() => sync.pushServices()));
+  await registerScripts();
+  if (incoming && (!current || differs)) {
+    await forgetUnlockedKey();
+    await api.storage.local.remove('passphrase');
+    await api.storage.local.set({ privateKey: incoming.armor() });
+  }
+  return { added, restoredKey: Boolean(incoming && (!current || differs)), ...problem };
 }
 
 // Your own public key is derived from the saved private key; it is always an
@@ -236,6 +304,10 @@ const handlers = {
     listPublicKeys: handleListPublicKeys,
     addPublicKeys: handleAddPublicKeys,
     findKey: handleFindKey,
+    getSync: handleGetSync,
+    setSync: handleSetSync,
+    exportBackup: handleExportBackup,
+    restoreBackup: handleRestoreBackup,
     removePublicKey: handleRemovePublicKey,
   }),
   saveKey: handleSaveKey,
@@ -251,7 +323,10 @@ const handlers = {
     }),
   }),
   getServices: async () => ({ services: await listServices() }),
-  setService: async ({ id, on }) => { await setService(id, on); return {}; },
+  setService: async ({ id, on }) => {
+    await setService(id, on);
+    return globalThis.__PREVIEW__ ? copyOut(() => sync.pushServices()) : {};
+  },
   openOptions: async () => { await api.runtime.openOptionsPage(); return {}; },
 };
 
@@ -275,10 +350,16 @@ function codedError(code, message) {
 // Open a welcome page the first time the extension is installed (not on updates).
 api.runtime.onInstalled.addListener((details) => {
   registerScripts(); // an update clears them
+  if (globalThis.__PREVIEW__) pullSynced();
   if (details.reason === 'install') {
     api.tabs.create({ url: api.runtime.getURL('welcome.html') });
   }
 });
+
+// Changes arriving from another computer, including right after a new install.
+if (globalThis.__PREVIEW__ && globalThis.__STORE__) {
+  api.storage.onChanged.addListener((changes, area) => { if (area === 'sync') pullSynced(); });
+}
 
 // Only the Chromium and Firefox builds have a toolbar button.
 if (api.action) api.action.onClicked.addListener(() => api.runtime.openOptionsPage());

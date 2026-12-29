@@ -104,6 +104,58 @@ if (globalThis.__PREVIEW__) {
     e.preventDefault();
     findKey($('findemail').value.trim());
   });
+  setUpBackup();
+}
+
+function setUpBackup() {
+  const say = (text, isError) => { $('backupstatus').textContent = text; $('backupstatus').className = isError ? 'error' : 'ok'; };
+  const restored = sessionStorage.getItem('restored');
+  if (restored) say(restored);
+  sessionStorage.removeItem('restored');
+
+  const box = $('sync');
+  send({ type: 'getSync' }).then((res) => {
+    $('syncbox').hidden = !res.available;
+    box.checked = res.on;
+  });
+  box.addEventListener('change', async () => {
+    const res = await send({ type: 'setSync', on: box.checked });
+    if (res.error) {
+      box.checked = !box.checked;
+      say(`Sync was not changed: ${res.error.message}`, true);
+    } else if (box.checked) location.reload(); // show what arrived
+    else say('This browser has stopped syncing. Your other computers keep their settings.');
+  });
+
+  $('backupform').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const password = $('backuppassword').value;
+    if (password !== $('backupagain').value) return say('The two passwords are different.', true);
+    say('Locking the backup\u2026');
+    const res = await send({ type: 'exportBackup', password, includePrivateKey: $('backupkey').checked });
+    if (res.error) return say(res.error.message, true);
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([res.data], { type: 'application/pgp-encrypted' }));
+    link.download = `gpg-for-gmail-backup-${new Date().toISOString().slice(0, 10)}.asc`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    e.target.reset();
+    say('Backup saved to your Downloads folder. Keep it somewhere safe.');
+  });
+
+  $('restoreform').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const file = $('restorefile').files[0];
+    if (file.size > 2 * 1024 * 1024) return say('That file is too big to be a backup.', true);
+    say('Opening the backup\u2026');
+    const res = await send({ type: 'restoreBackup', data: await file.text(), password: $('restorepassword').value, replaceKey: $('replacekey').checked });
+    if (res.error) {
+      if (res.error.code === 'KEY_EXISTS') $('replacebox').hidden = false;
+      return say(res.error.message, true);
+    }
+    sessionStorage.setItem('restored', `Restored. ${res.added} public key${res.added === 1 ? '' : 's'} added${res.restoredKey ? ', and your private key' : ''}. Tick each email service again if your browser asks. ${res.syncProblem || ''}`);
+    location.reload();
+  });
 }
 
 async function findKey(email) {
