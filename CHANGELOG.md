@@ -4,9 +4,15 @@ What each build of GPG for Gmail added, improved and fixed. Newest first.
 
 This file and the [changelog page](https://jaxonashton.github.io/apps/gpg-for-gmail/changelog) update themselves. See [Development](README.md#changelog) for how.
 
-<!-- changelog:through f3809f3c876e3ad09fe0b8cf0efd3fa051bfbf12 -->
+<!-- changelog:through e85dfab07c14937fe4d9937b7a0e41803a70ee4b -->
 
 ## Unreleased
+
+### New
+
+- Read PGP/MIME email, with its subject, body and attachments.
+- Decrypt messages in Outlook on the web, including Outlook.com, Hotmail and Microsoft 365.
+- Decrypt messages in Yahoo Mail.
 
 ## 2.1.0 - 2026-12-26
 
