@@ -10,6 +10,7 @@ function showStatus(text, isError) {
 
 function showKey(res) {
   const info = $('current');
+  if (globalThis.__PREVIEW__) showKeyExtras(res);
   if (!res.key) {
     info.textContent = 'No key saved.';
     $('remove').hidden = true;
@@ -49,7 +50,54 @@ $('form').addEventListener('submit', async (e) => {
   showKey(res);
 });
 
+let publicKey = '';
+
+function showKeyExtras(res) {
+  publicKey = res.publicKey || '';
+  $('createform').hidden = Boolean(res.key);
+  $('copypublic').hidden = !res.key;
+  $('copyhint').hidden = !res.key;
+  $('unbacked').hidden = !res.unbacked;
+}
+
+function setUpCreate() {
+  const say = (text, isError) => { $('createstatus').textContent = text; $('createstatus').className = isError ? 'error' : 'ok'; };
+  $('createform').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const passphrase = $('newpass').value;
+    if (passphrase !== $('newpassagain').value) return say('The two passphrases are different.', true);
+    say('Creating your key\u2026');
+    const res = await send({ type: 'createKey', name: $('newname').value, email: $('newemail').value, passphrase, rememberPassphrase: $('newremember').checked });
+    if (res.error) return say(res.error.message, true);
+    e.target.reset();
+    say('Your key is ready. Back it up before you use it.');
+    showKey(res);
+  });
+  $('copypublic').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(publicKey);
+      say('Public key copied.');
+    } catch {
+      say('Could not copy the key.', true);
+    }
+  });
+  $('gobackup').addEventListener('click', () => {
+    $('backupkey').checked = true;
+    $('backupform').scrollIntoView();
+    $('backuppassword').focus();
+  });
+  // Only the person can tell that the file really arrived.
+  $('havebackup').addEventListener('click', async () => {
+    const res = await send({ type: 'backedUp' });
+    if (res.error) return say(res.error.message, true);
+    say('');
+    showKey(res);
+  });
+}
+
 $('remove').addEventListener('click', async () => {
+  if (globalThis.__PREVIEW__ && !$('unbacked').hidden
+    && !window.confirm('This key has no backup. Removing it erases the only copy, and mail encrypted to it can never be opened. Remove it?')) return;
   const res = await send({ type: 'removeKey' });
   if (res.error) showStatus(res.error.message, true);
   else { showStatus('Key removed.'); showKey(res); }
@@ -104,6 +152,7 @@ if (globalThis.__PREVIEW__) {
     e.preventDefault();
     findKey($('findemail').value.trim());
   });
+  setUpCreate();
   setUpBackup();
 }
 
@@ -139,6 +188,7 @@ function setUpBackup() {
     link.download = `gpg-for-gmail-backup-${new Date().toISOString().slice(0, 10)}.asc`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    if ($('backupkey').checked) $('havebackup').hidden = false;
     e.target.reset();
     say('Backup saved to your Downloads folder. Keep it somewhere safe.');
   });

@@ -12,6 +12,17 @@ export async function unlockKey(armoredKey, passphrase) {
   }
 }
 
+const MIN_PASSPHRASE = 10;
+
+// A new key, in the older Curve25519 form that GnuPG and Proton can both read.
+export async function createKey({ name, email, passphrase }) {
+  const who = { name: String(name || '').trim(), email: String(email || '').trim() };
+  if (!who.name || /[<>()]/.test(who.name)) throw codedError('BAD_NAME', 'Enter your name, without brackets.');
+  if (!/^[^@\s<>()]+@[^@\s<>()]+\.[^@\s<>()]+$/.test(who.email)) throw codedError('BAD_ADDRESS', 'Enter your email address, such as name@example.com.');
+  if (!passphrase || passphrase.length < MIN_PASSPHRASE) throw codedError('WEAK_PASSPHRASE', `Use a passphrase of at least ${MIN_PASSPHRASE} characters.`);
+  return openpgp.generateKey({ type: 'ecc', curve: 'curve25519Legacy', userIDs: [who], passphrase, format: 'armored' });
+}
+
 export async function decryptArmored(armoredMessage, key) {
   let message;
   try {

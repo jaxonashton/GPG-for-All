@@ -69,3 +69,22 @@ test('an armored PGP/MIME encrypted.asc is parsed into a message', async () => {
   assert.equal(dec.message.subject, 'Hidden subject');
   assert.match(dec.message.text, /The body/);
 });
+
+test('a new key is never written over, and is flagged until backed up', async () => {
+  const make = { type: 'createKey', name: 'New Person', email: 'new@example.com', passphrase: 'long enough pw' };
+  assert.equal((await call(make)).error.code, 'KEY_EXISTS');
+  await call({ type: 'removeKey' });
+  assert.equal((await call({ ...make, passphrase: 'short' })).error.code, 'WEAK_PASSPHRASE');
+  const made = await call(make);
+  assert.equal(made.unbacked, true);
+  assert.match(made.publicKey, /BEGIN PGP PUBLIC KEY/);
+  assert.ok(!store.passphrase);
+  assert.equal((await call({ type: 'saveKey', privateKey: me.privateKey })).error.code, 'NOT_BACKED_UP');
+
+  const file = await call({ type: 'exportBackup', password: 'backup password', includePrivateKey: true });
+  assert.equal((await call({ type: 'backedUp' })).unbacked, false);
+  await call({ type: 'removeKey' });
+  assert.ok(!store.privateKey && !store.revocationCertificate);
+  assert.equal((await call({ type: 'restoreBackup', data: file.data, password: 'backup password' })).restoredKey, true);
+  assert.match(store.revocationCertificate, /BEGIN PGP PUBLIC KEY/);
+});

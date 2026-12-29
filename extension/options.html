@@ -11,7 +11,7 @@
     #services label { margin: 8px 0; }
     label { display: block; font-weight: 600; margin: 14px 0 6px; }
     label.inline { font-weight: normal; display: flex; gap: 6px; align-items: center; }
-    textarea, input[type=password], input[type=email] { width: 100%; box-sizing: border-box; font: 12px ui-monospace, Menlo, monospace; padding: 8px; }
+    textarea, input[type=password], input[type=email], input[type=text] { width: 100%; box-sizing: border-box; font: 12px ui-monospace, Menlo, monospace; padding: 8px; }
     textarea { height: 180px; }
     .hint { color: #666; font-size: 12px; margin: 4px 0 0; }
     code { background: rgba(127,127,127,.15); padding: 1px 4px; border-radius: 3px; }
@@ -35,6 +35,31 @@
   <h2>Your key</h2>
   <div id="current">Loading…</div>
   <button id="remove" type="button" hidden>Remove saved key</button>
+
+  <div data-preview="on" hidden>
+  <div id="unbacked" hidden>
+    <p class="error"><strong>Back up your new key now.</strong> This browser holds the only copy. If it's lost, mail encrypted to it can't be opened again.</p>
+    <button id="gobackup" type="button">Back it up</button>
+    <button id="havebackup" type="button" hidden>I have the backup file</button>
+  </div>
+  <button id="copypublic" type="button" hidden>Copy my public key</button>
+  <p class="hint" id="copyhint" hidden>Send this to people so they can write to you. It is safe to share.</p>
+  <form id="createform" hidden>
+    <h2>No key yet? Create one</h2>
+    <label for="newname">Your name</label>
+    <input id="newname" type="text" required autocomplete="name">
+    <label for="newemail">Your email address</label>
+    <input id="newemail" type="email" required autocomplete="email">
+    <label for="newpass">Choose a passphrase</label>
+    <input id="newpass" type="password" required minlength="10" autocomplete="new-password">
+    <label for="newpassagain">Type it again</label>
+    <input id="newpassagain" type="password" required autocomplete="new-password">
+    <p class="hint">It protects your key. Nobody can reset it if you forget it.</p>
+    <label class="inline"><input id="newremember" type="checkbox"> Save the passphrase in this browser</label>
+    <button type="submit">Create my key</button>
+  </form>
+  <p id="createstatus"></p>
+  </div>
 
   <form id="form">
     <label for="key">Armored private key</label>

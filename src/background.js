@@ -5,7 +5,7 @@ import { api } from './browser-api.js';
 import {
   decryptArmored, describeKey, unlockKey,
   readPublicKeys, describePublicKey, keyEmails, pickRecipientKeys, encryptText, signText,
-  decryptMessage, encryptBinary,
+  decryptMessage, encryptBinary, createKey,
 } from './pgp.js';
 import { extractPGP } from './pgp-blocks.js';
 import { toBase64, fromBase64 } from './bytes.js';
@@ -99,6 +99,13 @@ async function handleDecryptAny({ data, name = '', passphrase }) {
 async function handleSaveKey({ privateKey, passphrase, rememberPassphrase }) {
   const key = await openpgp.readPrivateKey({ armoredKey: privateKey });
   if (passphrase) await unlockKey(privateKey, passphrase); // throws if it's wrong
+  if (globalThis.__PREVIEW__) {
+    const { unbackedKey } = await api.storage.local.get('unbackedKey');
+    if (unbackedKey && unbackedKey !== key.getFingerprint()) {
+      throw codedError('NOT_BACKED_UP', 'The key you created here has no backup yet, and this would erase it. Back it up, or remove it first.');
+    }
+    if (!unbackedKey) await api.storage.local.remove('revocationCertificate');
+  }
   await forgetUnlockedKey();
   await api.storage.local.set({ privateKey: key.armor() });
   if (rememberPassphrase && passphrase) await api.storage.local.set({ passphrase });
@@ -110,12 +117,36 @@ async function handleGetKeyInfo() {
   const settings = await getSettings();
   if (!settings.privateKey) return { key: null };
   const key = await openpgp.readPrivateKey({ armoredKey: settings.privateKey });
-  return { key: describeKey(key), passphraseSaved: Boolean(settings.passphrase) };
+  const info = { key: describeKey(key), passphraseSaved: Boolean(settings.passphrase) };
+  if (!globalThis.__PREVIEW__) return info;
+  const { unbackedKey } = await api.storage.local.get('unbackedKey');
+  return { ...info, publicKey: key.toPublic().armor(), unbacked: unbackedKey === key.getFingerprint() };
+}
+
+// Makes a new key. It never writes over one that is already saved.
+async function handleCreateKey({ name, email, passphrase, rememberPassphrase }) {
+  if ((await getSettings()).privateKey) throw codedError('KEY_EXISTS', 'Remove the saved key before creating a new one.');
+  const made = await createKey({ name, email, passphrase });
+  const key = await openpgp.readPrivateKey({ armoredKey: made.privateKey });
+  await forgetUnlockedKey();
+  await api.storage.local.set({
+    privateKey: made.privateKey,
+    revocationCertificate: made.revocationCertificate, // travels in the backup
+    unbackedKey: key.getFingerprint(),
+  });
+  if (rememberPassphrase) await api.storage.local.set({ passphrase });
+  else await api.storage.local.remove('passphrase');
+  return handleGetKeyInfo();
+}
+
+async function handleBackedUp() {
+  await api.storage.local.remove('unbackedKey');
+  return handleGetKeyInfo();
 }
 
 async function handleRemoveKey() {
   await forgetUnlockedKey();
-  await api.storage.local.remove(['privateKey', 'passphrase']);
+  await api.storage.local.remove(['privateKey', 'passphrase', 'revocationCertificate', 'unbackedKey']);
   return { key: null };
 }
 
@@ -191,9 +222,10 @@ async function pullSynced() {
 }
 
 async function handleExportBackup({ password, includePrivateKey }) {
-  const { services, publicKeys, privateKey } = await api.storage.local.get(['services', 'publicKeys', 'privateKey']);
+  const { services, publicKeys, privateKey, revocationCertificate } = await api.storage.local.get(['services', 'publicKeys', 'privateKey', 'revocationCertificate']);
   if (includePrivateKey && !privateKey) throw codedError('NO_KEY', 'There is no private key to include.');
-  return { data: await makeBackup({ services, publicKeys, privateKey: includePrivateKey ? privateKey : undefined }, password) };
+  const secret = includePrivateKey ? { privateKey, revocationCertificate } : {};
+  return { data: await makeBackup({ services, publicKeys, ...secret }, password) };
 }
 
 async function handleRestoreBackup({ data, password, replaceKey }) {
@@ -217,8 +249,9 @@ async function handleRestoreBackup({ data, password, replaceKey }) {
   await registerScripts();
   if (incoming && (!current || differs)) {
     await forgetUnlockedKey();
-    await api.storage.local.remove('passphrase');
+    await api.storage.local.remove(['passphrase', 'revocationCertificate', 'unbackedKey']);
     await api.storage.local.set({ privateKey: incoming.armor() });
+    if (backup.revocationCertificate) await api.storage.local.set({ revocationCertificate: backup.revocationCertificate });
   }
   return { added, restoredKey: Boolean(incoming && (!current || differs)), ...problem };
 }
@@ -304,6 +337,8 @@ const handlers = {
     listPublicKeys: handleListPublicKeys,
     addPublicKeys: handleAddPublicKeys,
     findKey: handleFindKey,
+    createKey: handleCreateKey,
+    backedUp: handleBackedUp,
     getSync: handleGetSync,
     setSync: handleSetSync,
     exportBackup: handleExportBackup,
