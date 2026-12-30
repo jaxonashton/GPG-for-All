@@ -106,6 +106,51 @@ async function each(page, fn, ...args) {
   }
   return out;
 }
+// Hiding the subject is only in previews.
+async function testSubject(options) {
+  await options.evaluate('window.confirm = () => true'); // replacing the key left by the key test asks first
+  await options.evaluate(`document.getElementById('key').value=${JSON.stringify(me.privateKey)};document.querySelector('#form button').click()`);
+  await until('my key', () => options.evaluate("document.getElementById('current').textContent.includes('me@example.com')"));
+  await options.evaluate(`document.getElementById('pubkey').value=${JSON.stringify(bob.publicKey)};document.querySelector('#pubform button').click()`);
+  await until('bob key', () => options.evaluate("document.getElementById('pubkeys').textContent.includes('bob@example.com')"));
+
+  const composing = await open('https://mail.google.com/compose', mock);
+  await until('draft buttons', async () => (await drafts(composing)).length === 2);
+  await pressDraft(composing, 0);
+  await until('dialog', async () => (await dialog(composing)).includes('Recipients'));
+  await click(composing, 'Apply');
+  const asked = await until('passphrase or result', async () => ((await dialog(composing)).includes('Passphrase needed') ? 'ask'
+    : (await composing.evaluate("document.querySelector('#one input').value")) === 'Encrypted message' && 'done'));
+  if (asked === 'ask') { await type(composing, PASS); await click(composing, 'Unlock'); }
+  check('the subject is replaced', await until('subject', () => composing.evaluate("document.querySelector('#one input').value === 'Encrypted message'")));
+  const written = await composing.evaluate("document.querySelector('#one [role=textbox]').innerText");
+  const opened = await openpgp.decrypt({
+    message: await openpgp.readMessage({ armoredMessage: written.trim() }),
+    decryptionKeys: await openpgp.readPrivateKey({ armoredKey: bob.privateKey }),
+  });
+  check('the real subject is inside', opened.data === 'Subject: Plans\n\nMeet at noon', JSON.stringify(opened.data));
+  check('the other draft keeps its subject', (await composing.evaluate("document.querySelector('#two input').value")) === 'Other');
+
+  const reply = await open('https://mail.google.com/reply-subject', mock);
+  await until('reply buttons', async () => (await drafts(reply)).length === 2);
+  for (const i of [0, 1]) {
+    await pressDraft(reply, i);
+    await until('reply dialog', async () => (await dialog(reply)).includes('Recipients'));
+    const offered = (await each(reply, function () { return this.querySelector('.dialog label.inline')?.hidden === false; })).includes(true);
+    check(`reply ${i + 1} keeps its subject, and says so`, !offered && (await dialog(reply)).includes('its subject is not hidden'));
+    await click(reply, 'Cancel');
+  }
+
+  const reading = await open('https://mail.google.com/titled', mock);
+  await until('decrypt button', async () => (await buttons(reading)).includes(true));
+  await click(reading, 'Decrypt');
+  const shown = await until('plaintext', async () => {
+    if ((await dialog(reading)).includes('Passphrase needed')) { await type(reading, PASS); await click(reading, 'Unlock'); }
+    const t = await reading.evaluate('document.body.innerText');
+    return t.includes('Meet at noon') && t;
+  });
+  check('shows the hidden subject as a heading', shown.includes('Subject: Plans') && shown.split('Subject:').length === 2, shown);
+}
 async function testKeys(options) {
   const downloads = join(profile, 'downloads');
   mkdirSync(downloads);
@@ -156,7 +201,10 @@ run: try {
   writeFileSync(join(copy, 'manifest.json'), JSON.stringify(manifest));
   const { id: ext } = await cdp('Extensions.loadUnpacked', { path: copy });
   const options = await open(`chrome-extension://${ext}/options.html`);
-  if (PREVIEW) await testKeys(options);
+  if (PREVIEW) {
+    await testKeys(options);
+    await testSubject(options);
+  }
   else {
   await until('settings', () => options.evaluate("document.getElementById('current').textContent.includes('No key saved')"));
   await options.evaluate(`document.getElementById('key').value=${JSON.stringify(me.privateKey)};document.querySelector('#form button').click()`);

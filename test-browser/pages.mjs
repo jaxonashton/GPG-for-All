@@ -35,6 +35,10 @@ const signedThread = (await Promise.all([
 ])).map(block).join('');
 const signedMime = await signed('Content-Type: text/plain\r\nFrom: Alice <alice@example.com>\r\nSubject: Signed subject\r\n\r\nSigned body\r\n', bobKey);
 
+const titled = await openpgp.encrypt({
+  message: await openpgp.createMessage({ text: 'Subject: Plans\n\nMeet at noon' }),
+  encryptionKeys: await openpgp.readKey({ armoredKey: me.publicKey }),
+});
 const email = `<p>Hi there</p><div>${armored.trim().split(/\r?\n/).join('<br>')}</div><p>Regards</p>`;
 const escape = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 const pages = {
@@ -79,6 +83,10 @@ const pages = {
   // PGP text in a message being written, alone and as a quote under the received email.
   '/drafting': `<!doctype html><body><div role="dialog"><input name="subjectbox" value="Plans"><div><div contenteditable="true" role="textbox">${email}</div></div></div>`,
   '/replying': `<!doctype html><body><div role="main"><div id="received">${email}</div><div><input name="subjectbox" value="Re: Plans"><div contenteditable="true" role="textbox">${email}</div></div></div>`,
+  '/titled': `<!doctype html><body><div>${titled.trim().split(/\r?\n/).join('<br>')}</div>`,
+  // Two replies with a subject: one that says Re:, one whose box is hidden.
+  '/reply-subject': `<!doctype html><body><div role="dialog"><input name="subjectbox" value="Re: Plans"><div><div contenteditable="true" role="textbox">Reply</div></div></div>
+<div role="dialog"><input type="hidden" name="subjectbox" value="Plans"><div><div contenteditable="true" role="textbox">Reply</div></div></div>`,
   // A guess at Outlook.com: the email is in the page itself, beside a list, and
   // single letters are shortcuts unless typed into one of the page's own fields.
   '/outlook': `<!doctype html><body><div role="listbox">-----BEGIN PGP MESSAGE----- hQEM</div><div role="document" aria-label="Message body">${email}</div>`,
