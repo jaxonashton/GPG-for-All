@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   update:
-    if: github.repository == 'jaxonashton/GPG-for-Gmail'
+    if: github.repository == 'jaxonashton/GPG-for-All'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
