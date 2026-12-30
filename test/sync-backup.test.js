@@ -56,6 +56,42 @@ test('removals travel, cleared sync data deletes nothing, and off means off', as
   assert.deepEqual(await saved(b), [fp(carol.publicKey)]);
 });
 
+test('an older copy from another computer cannot undo a revocation', async () => {
+  const erin = await make('erin@example.com');
+  const old = erin.publicKey.armor();
+  const revoked = (await openpgp.revokeKey({ key: erin.privateKey, format: 'object' })).publicKey;
+  const name = `pk:${fp(erin.publicKey)}`;
+  const isRevoked = async (armoredKey) => (await openpgp.readKey({ armoredKey })).isRevoked();
+  let writes = 0;
+  const remote = area();
+  const set = remote.set;
+  remote.set = (o) => { writes++; return set(o); };
+  const a = area({ sync: true, publicKeys: [revoked.armor()] });
+  const b = area({ sync: true, publicKeys: [old] });
+
+  // An older copy arrives: the local revocation stays, and travels back.
+  await remote.set({ [name]: old });
+  await makeSync(a, remote).pull();
+  assert.ok(await isRevoked(a.data.publicKeys[0]));
+  assert.ok(await isRevoked(remote.data[name]));
+  await makeSync(b, remote).pull();
+  assert.ok(await isRevoked(b.data.publicKeys[0]));
+
+  // Once both sides agree, nothing more is written.
+  writes = 0;
+  await makeSync(a, remote).pull();
+  await makeSync(b, remote).pull();
+  assert.equal(writes, 0);
+
+  // Neither adding the older copy nor turning sync on overwrites it.
+  await makeSync(b, remote).pushKeys([erin.publicKey]);
+  assert.ok(await isRevoked(remote.data[name]));
+  const c = area({ publicKeys: [old] });
+  await makeSync(c, remote).turn(true);
+  assert.ok(await isRevoked(remote.data[name]));
+  assert.ok(await isRevoked(c.data.publicKeys[0]));
+});
+
 test('a backup opens only with its password', async () => {
   const file = await makeBackup({ services: { yahoo: true }, publicKeys: [bob.publicKey.armor()], privateKey: carol.privateKey.armor() }, 'long enough pw');
   assert.ok(!file.includes('yahoo'));
