@@ -217,6 +217,21 @@ run: try {
   await click('Decrypt');
   check('Gmail decrypts with the same key', await has([], 'Secret one'));
 
+  const editor = () => run(() => document.querySelector('[role=textbox]').innerHTML);
+  await go('https://mail.google.com/drafting');
+  await until('drafting button', async () => (await button())?.shown);
+  const written = await editor();
+  await click('Decrypt');
+  await until('drafting result', async () => (await dialog()).includes('Nothing to decrypt') || (await text()).includes('Secret one'));
+  check('Decrypt leaves a draft alone', (await editor()) === written && (await dialog()).includes('Nothing to decrypt'));
+  await go('https://mail.google.com/replying');
+  await until('replying button', async () => (await button())?.shown);
+  const quoted = await editor();
+  await click('Decrypt');
+  await has([], 'Secret one');
+  check('decrypts the received email, not the quote in the reply', (await editor()) === quoted
+    && (await run(() => document.querySelector('#received').innerText)).includes('Secret one'));
+
   await go('https://mail.google.com/mime');
   await until('mime button', async () => (await button())?.shown);
   await click('Decrypt');
