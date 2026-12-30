@@ -26,4 +26,6 @@ In Safari, Chrome and Firefox:
 8. Turn on Outlook in the settings, then repeat step 3 on Outlook.com and, if you have one, a Microsoft 365 account.
 9. In Yahoo Mail and Outlook, open the PGP/MIME test email, download `encrypted.asc` and choose it.
 
+10. Only if file encryption is in this release: in Gmail, choose **Encrypt files and sign** with several files, allow the downloads if asked, attach the `.pgp` files and send. Download one, click **Decrypt**, then **Choose file…**, and check it opens unchanged.
+
 Also try any feature that is new in this release on the real site.

@@ -337,30 +337,49 @@ async function protectCompose(body) {
 }
 
 // Encrypts each chosen file and saves "<name>.pgp" to Downloads, ready to attach.
+// If it stops partway, it says which files were saved and which weren't.
 async function encryptFiles({ mode, recipients, files }) {
   composeFab.disabled = true;
   try {
     const state = {};
     const saved = [];
     const skipped = [];
-    for (const file of files) {
+    let savedBytes = 0;
+    let stopped = null; // { error } if a file failed, {} if the passphrase prompt was cancelled
+    let next = 0;
+    for (; next < files.length; next++) {
+      const file = files[next];
       if (file.size > MAX_FILE_BYTES) { skipped.push(`${file.name} (over 25 MB)`); continue; }
-      const data = await readBase64(file);
-      const res = await requestWithPassphrase(state, (passphrase) => ({
-        type: 'encryptFile', name: file.name, data, recipients, sign: mode === 'files-sign', passphrase,
-      }));
-      if (res === null) return;
-      if (res.error) {
-        await showProtectError(res.error);
-        return;
+      try {
+        const data = await readBase64(file);
+        const res = await requestWithPassphrase(state, (passphrase) => ({
+          type: 'encryptFile', name: file.name, data, recipients, sign: mode === 'files-sign', passphrase,
+        }));
+        if (res === null) stopped = {};
+        else if (res.error) stopped = { error: res.error };
+        else {
+          saveBytes(res.name, res.data);
+          saved.push(res.name);
+          savedBytes += fromBase64(res.data).length;
+        }
+      } catch (err) {
+        stopped = { error: { message: err.message } };
       }
-      saveBytes(res.name, res.data);
-      saved.push(res.name);
+      if (stopped) break;
+    }
+    // With nothing saved, the usual messages say it best.
+    if (stopped && !saved.length) {
+      if (stopped.error) await showProtectError(stopped.error);
+      return;
     }
     const lines = [];
     if (saved.length) lines.push(`Saved to your Downloads folder: ${saved.join(', ')}. Attach these to your email instead of the originals.`);
+    if (stopped) lines.push(`Not encrypted: ${files.slice(next).map((f) => f.name).join(', ')}.${stopped.error ? ` ${stopped.error.message}` : ''}`);
     if (skipped.length) lines.push(`Skipped: ${skipped.join(', ')}.`);
-    await showMessage(saved.length ? 'Files encrypted' : 'Nothing encrypted', lines.join(' '));
+    // Gmail's limit covers everything attached to one email.
+    if (savedBytes > MAX_FILE_BYTES) lines.push('Together they are over 25 MB, so Gmail will send a Google Drive link instead of attaching them all.');
+    const title = !saved.length ? 'Nothing encrypted' : stopped ? 'Not all files were encrypted' : 'Files encrypted';
+    await showMessage(title, lines.join(' '));
   } finally {
     composeFab.disabled = false;
   }
@@ -368,13 +387,13 @@ async function encryptFiles({ mode, recipients, files }) {
 
 function askComposeOptions(detected, hasSubject, warnings) {
   return openDialog((dialog, close) => {
-    addHeading(dialog, 'Encrypt / Sign', 'Replaces your message with the protected version. Anything already typed in Gmail has been saved as a draft by Gmail.');
+    addHeading(dialog, 'Encrypt / Sign', 'Protects what you wrote, or saves encrypted copies of files for you to attach. Anything already typed in Gmail has been saved as a draft by Gmail.');
     const modeLabel = document.createElement('label');
     modeLabel.textContent = 'Action';
     const mode = document.createElement('select');
     for (const [value, name] of [
       ['encrypt-sign', 'Encrypt and sign'], ['encrypt', 'Encrypt only'], ['sign', 'Sign only'],
-      ...(globalThis.__PREVIEW__ ? [['files-sign', 'Encrypt files and sign'], ['files', 'Encrypt files only']] : []),
+      ['files-sign', 'Encrypt files and sign'], ['files', 'Encrypt files only'],
     ]) {
       const option = document.createElement('option');
       option.value = value;
@@ -475,7 +494,7 @@ async function decryptPage() {
   const state = { showsMime: !IS_GMAIL && showsMimeAttachment() };
   if (elements.length === 0 && attachments.length === 0 && !inFrames && !state.showsMime) {
     const choose = await confirm('Nothing to decrypt',
-      `No PGP message found on this page.${seeMore} If the email came with an attachment called encrypted.asc${globalThis.__PREVIEW__ ? ' or a .pgp file' : ''}, download it and choose it here.`,
+      `No PGP message found on this page.${seeMore} If the email came with an attachment called encrypted.asc${globalThis.__COMPOSE__ ? ' or a .pgp file' : ''}, download it and choose it here.`,
       'Choose file\u2026');
     if (choose) await decryptFileFlow(state);
     return;

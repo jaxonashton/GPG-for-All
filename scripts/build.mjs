@@ -6,7 +6,7 @@
 //   node scripts/build.mjs --firefox   Firefox and its relatives: build/firefox/ and a zip
 //
 // Set GPGMAIL_PREVIEW=1 to turn on unfinished features, for testing only.
-// GPGMAIL_COMPOSE=1 turns on just one of them, encrypting and signing what you write.
+// GPGMAIL_COMPOSE=1 turns on just encrypting and signing what you write, and files.
 import * as esbuild from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -31,9 +31,10 @@ const options = {
   target: { safari: 'safari16', chromium: 'chrome120', firefox: 'firefox140' }[browser],
   // Read these directly where they're used, not through a shared constant, or
   // esbuild can't leave the switched-off code out of the store packages.
-  // __COMPOSE__ covers encrypting and signing from the compose window, and the
-  // recipients' public keys it needs. It is on in previews too. __PREVIEW__
-  // covers files, hiding the subject, signature checks and the rest.
+  // __COMPOSE__ covers encrypting and signing from the compose window, the
+  // recipients' public keys it needs, and encrypting and opening files. It is on
+  // in previews too. __PREVIEW__ covers hiding the subject, signature checks and
+  // the rest.
   define: { 'globalThis.__STORE__': String(store), 'globalThis.__PREVIEW__': String(preview), 'globalThis.__COMPOSE__': String(compose) },
   minify: false,
   minifySyntax: store, // drops switched-off code from the store package

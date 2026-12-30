@@ -329,6 +329,27 @@ try {
     await until('reply dialog', async () => (await dialog()).includes('Recipients'));
     check('a reply ignores the addresses in the thread', (await to()) === 'bob@example.com', await to());
     await click('Cancel');
+
+    // Encrypts two files from the draft.
+    await pressDraft(0);
+    await until('file dialog', async () => (await dialog()).includes('Recipients'));
+    await ui(function () {
+      const mode = this.querySelector('.dialog select');
+      mode.value = 'files';
+      mode.dispatchEvent(new Event('change'));
+      const files = new DataTransfer();
+      for (const name of ['one.txt', 'two.txt']) files.items.add(new File([`File ${name}`], name));
+      this.querySelector('.dialog input[type=file]').files = files.files;
+    });
+    await click('Apply');
+    const done = await until('files result', async () => { const t = await dialog(); return /Files encrypted|Not all files|Could not|Nothing/.test(t) && t; });
+    const saved = await until('encrypted downloads', async () => ['one.txt.pgp', 'two.txt.pgp'].every((n) => readdirSync(downloads).includes(n) && readFileSync(join(downloads, n)).length > 0));
+    const file = await openpgp.decrypt({
+      message: await openpgp.readMessage({ binaryMessage: readFileSync(join(downloads, 'two.txt.pgp')) }),
+      decryptionKeys: await openpgp.readPrivateKey({ armoredKey: bob.privateKey }),
+    });
+    check('encrypts several files the recipient can open', saved && file.data === 'File two.txt', done);
+    await click('OK');
   }
 
   await go(`moz-extension://${info.host}/options.html`);

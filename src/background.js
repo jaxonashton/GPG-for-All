@@ -90,8 +90,8 @@ async function handleDecryptAny({ data, name = '', passphrase }) {
     const message = await parseMime(res.data);
     return globalThis.__PREVIEW__ ? { kind: 'mime', message, signature: res.signature } : { kind: 'mime', message };
   }
-  // Decrypting other files is a separate feature.
-  if (!globalThis.__PREVIEW__) throw codedError('NOT_MIME', 'That file is not an encrypted email. Choose the encrypted.asc file that came with the email.');
+  // Other files are opened only where files can be encrypted.
+  if (!globalThis.__COMPOSE__) throw codedError('NOT_MIME', 'That file is not an encrypted email. Choose the encrypted.asc file that came with the email.');
   const fallback = name.replace(/\.(pgp|gpg|asc)$/i, '') || 'decrypted-file';
   return { kind: 'file', name: res.filename || fallback, data: toBase64(res.data), signature: res.signature };
 }
@@ -347,13 +347,13 @@ const handlers = {
   frameResults: handleFrameResults,
   ...(globalThis.__COMPOSE__ && {
     encrypt: handleEncrypt,
+    encryptFile: handleEncryptFile,
     sign: handleSign,
     listPublicKeys: handleListPublicKeys,
     addPublicKeys: handleAddPublicKeys,
     removePublicKey: handleRemovePublicKey,
   }),
   ...(globalThis.__PREVIEW__ && {
-    encryptFile: handleEncryptFile,
     findKey: handleFindKey,
     createKey: handleCreateKey,
     backedUp: handleBackedUp,
