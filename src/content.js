@@ -12,7 +12,7 @@
 import { api, send } from './browser-api.js';
 import { fromBase64 } from './bytes.js';
 import { watchService } from './services.js';
-import { OUTLOOK_HOSTS } from './outlook-hosts.js';
+import { OUTLOOK_HOSTS, MICROSOFT365_HOSTS } from './outlook-hosts.js';
 import { extractPGP, extractSigned, splitSubject, BEGIN_MARKER, END_MARKER, SIGNED_BEGIN, SIGNED_END } from './pgp-blocks.js';
 import { describeSignature, isBadSignature } from './signature-text.js';
 import { htmlToText } from './message-text.js';
@@ -100,7 +100,8 @@ if (IS_GMAIL) {
     mount();
     showButton();
   };
-  watchService(IS_YAHOO ? 'yahoo' : IS_OUTLOOK ? 'outlook' : 'icloud', (on) => { isOn = on; update(); });
+  const outlookService = MICROSOFT365_HOSTS.includes(location.hostname) ? 'microsoft365' : 'outlook';
+  watchService(IS_YAHOO ? 'yahoo' : IS_OUTLOOK ? outlookService : 'icloud', (on) => { isOn = on; update(); });
   setInterval(update, 1000);
 }
 

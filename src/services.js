@@ -8,12 +8,14 @@
 //
 // Safari lists every site up front and asks about each one itself.
 import { api } from './browser-api.js';
-import { OUTLOOK_ORIGINS } from './outlook-hosts.js';
+import { OUTLOOK_COM_HOSTS, MICROSOFT365_HOSTS } from './outlook-hosts.js';
 
 export const SERVICES = [
   { id: 'gmail', name: 'Gmail', builtIn: true },
   { id: 'icloud', name: 'iCloud Mail', origins: ['https://www.icloud.com/*', 'https://www-mail.icloud-sandbox.com/*'] },
-  { id: 'outlook', name: 'Outlook', origins: OUTLOOK_ORIGINS },
+  { id: 'outlook', name: 'Outlook.com / Hotmail / Live', origins: OUTLOOK_COM_HOSTS.map((host) => `https://${host}/*`) },
+  // Was part of 'outlook' up to 2.2.0, so it follows that choice until made.
+  { id: 'microsoft365', name: 'Microsoft 365', origins: MICROSOFT365_HOSTS.map((host) => `https://${host}/*`), was: 'outlook' },
   { id: 'yahoo', name: 'Yahoo Mail', origins: ['https://mail.yahoo.com/*'] },
 ];
 
@@ -21,7 +23,7 @@ const needsAccess = (service) => globalThis.__STORE__ && !service.builtIn;
 
 async function chosen() {
   const { services = {} } = await api.storage.local.get('services');
-  return (service) => services[service.id] ?? Boolean(service.builtIn);
+  return (service) => services[service.id] ?? services[service.was] ?? Boolean(service.builtIn);
 }
 
 /** For content scripts: calls back with true or false now, and on every change. */
@@ -52,7 +54,10 @@ export async function setService(id, on) {
   const service = SERVICES.find((s) => s.id === id);
   if (!service) throw new Error('Unknown email service.');
   const { services = {} } = await api.storage.local.get('services');
-  await api.storage.local.set({ services: { ...services, [id]: Boolean(on) } });
+  // Changing Outlook.com mustn't change a service that still follows it.
+  const followers = SERVICES.filter((s) => s.was === id && services[s.id] === undefined);
+  const kept = Object.fromEntries(followers.map((s) => [s.id, Boolean(services[id])]));
+  await api.storage.local.set({ services: { ...services, ...kept, [id]: Boolean(on) } });
   await registerScripts();
   // It's off by now, even if the browser won't take the access back.
   if (!on && needsAccess(service)) await api.permissions.remove({ origins: service.origins }).catch(() => {});

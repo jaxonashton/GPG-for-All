@@ -20,7 +20,7 @@ const PREVIEW = process.env.PREVIEW === '1';
 const COMPOSE = PREVIEW || process.env.COMPOSE === '1';
 const SIGNATURES = process.env.SIGNATURES === '1';
 const BUILD = `build/chromium${PREVIEW ? '-preview' : COMPOSE ? '-compose' : SIGNATURES ? '-signatures' : ''}`;
-const offByDefault = ',outlook:false,yahoo:false';
+const offByDefault = ',outlook:false,microsoft365:false,yahoo:false';
 
 const profile = mkdtempSync(join(tmpdir(), 'gpgmail-'));
 const chrome = spawn(CHROME, ['--headless=new', '--no-first-run', `--user-data-dir=${profile}`, '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', '--use-mock-keychain', 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
@@ -462,7 +462,7 @@ run: try {
 
   {
     await tick('outlook');
-    check('Outlook can be turned on', await status('Outlook is on'));
+    check('Outlook.com can be turned on', await status('Outlook.com / Hotmail / Live is on'));
     const outlook = await open('https://outlook.live.com/mail/outlook', mock);
     await until('outlook button', async () => (await buttons(outlook)).includes(true));
     // Like the real page, act on keys that don't come from one of its own fields.
@@ -479,6 +479,8 @@ run: try {
     check('Outlook.com decrypts in place', read.includes('Hi there') && read.includes('Regards'), read);
     await outlook.evaluate("history.pushState({}, '', '/calendar/view/month')");
     check('no button in the Outlook calendar', await until('calendar', async () => !(await buttons(outlook)).includes(true)));
+    await tick('microsoft365');
+    check('Microsoft 365 can be turned on', await status('Microsoft 365 is on'));
     for (const host of ['outlook.office.com', 'outlook.office365.com', 'outlook.cloud.microsoft']) {
       const work = await open(`https://${host}/mail/outlook`, mock);
       check(`Decrypt button on ${host}`, await until(host, async () => (await buttons(work)).includes(true)));

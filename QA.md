@@ -23,7 +23,7 @@ In Safari, Chrome and Firefox:
 5. Turn on iCloud Mail in the settings, then repeat step 3 there.
 6. Send yourself a PGP/MIME test email with an attachment (Thunderbird can make one). In Gmail, click **Decrypt**: the subject, body and attachment appear, and **Save** downloads the file. In iCloud Mail, download `encrypted.asc` when asked and choose it.
 7. Turn on Yahoo Mail in the settings, then repeat step 3 there.
-8. Turn on Outlook in the settings, then repeat step 3 on Outlook.com and, if you have one, a Microsoft 365 account.
+8. Turn on Outlook.com / Hotmail / Live in the settings, then repeat step 3 on Outlook.com. If you have a Microsoft 365 account, turn on Microsoft 365 and repeat step 3 there.
 9. In Yahoo Mail and Outlook, open the PGP/MIME test email, download `encrypted.asc` and choose it.
 10. In Gmail, start a new message. **Decrypt** moves off the compose window, and every button along its bottom edge works, including Discard draft. Check it again with the window minimized and full screen.
 

@@ -23,7 +23,7 @@ const PREVIEW = process.env.PREVIEW === '1';
 const COMPOSE = PREVIEW || process.env.COMPOSE === '1';
 const FIREFOX = process.env.FIREFOX || '/Applications/Firefox.app/Contents/MacOS/firefox';
 const SIGNATURES = process.env.SIGNATURES === '1';
-const offByDefault = ',outlook:false,yahoo:false';
+const offByDefault = ',outlook:false,microsoft365:false,yahoo:false';
 const ADDON_ID = COMPOSE || SIGNATURES
   ? 'gpg-for-gmail-test@jaxonashton.github.io' : 'gpg-for-gmail@jaxonashton.github.io';
 const dir = mkdtempSync(join(tmpdir(), 'gpgmail-firefox-'));
@@ -283,11 +283,15 @@ run: try {
     await go(`moz-extension://${info.host}/options.html`);
     await until('services', ticked);
     await tick('outlook'); await answer('button');
-    check('Outlook can be turned on', await has([], 'Outlook is on'));
+    check('Outlook.com can be turned on', await has([], 'Outlook.com / Hotmail / Live is on'));
     await go('https://outlook.live.com/mail/outlook');
     await until('outlook button', async () => (await button())?.shown);
     await click('Decrypt');
     check('Outlook.com decrypts in place', await has([], 'Secret one') && (await text()).includes('Regards'));
+    await go(`moz-extension://${info.host}/options.html`);
+    await until('services', ticked);
+    await tick('microsoft365'); await answer('button');
+    check('Microsoft 365 can be turned on', await has([], 'Microsoft 365 is on'));
     for (const host of OUTLOOK_HOSTS.slice(1)) {
       await go(`https://${host}/mail/outlook`);
       check(`Decrypt button on ${host}`, await until(host, async () => (await button())?.shown));
@@ -295,7 +299,9 @@ run: try {
     await go(`moz-extension://${info.host}/options.html`);
     await until('services', ticked);
     await tick('outlook');
-    check('turning Outlook off gives its access back', await has([], 'Outlook is off') && !(await sites()).includes('outlook'), await sites());
+    check('turning Outlook.com off gives back only its access', await has([], 'Outlook.com / Hotmail / Live is off') && !(await sites()).includes('outlook.live.com') && (await sites()).includes('outlook.office.com'), await sites());
+    await tick('microsoft365');
+    check('turning Microsoft 365 off gives its access back', await has([], 'Microsoft 365 is off') && !(await sites()).includes('outlook'), await sites());
   }
 
   {

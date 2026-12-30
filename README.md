@@ -36,7 +36,7 @@ Open an email in Gmail, iCloud Mail, Outlook or Yahoo Mail and click the blue **
 - **Decrypted text is always shown as plain text, never as HTML.** A message can't run scripts inside your email.
 - **It doesn't rely on Gmail's internal class names.** It finds messages by their PGP markers, so Gmail redesigns shouldn't break it.
 
-Gmail is on when you install it. To use iCloud Mail, Outlook (Outlook.com, Hotmail and Microsoft 365) or Yahoo Mail, tick it on the welcome page or in the settings.
+Gmail is on when you install it. To use iCloud Mail, Outlook.com (also Hotmail and Live), Microsoft 365 or Yahoo Mail, tick it on the welcome page or in the settings.
 
 It only decrypts. It can't encrypt or sign.
 
