@@ -12,7 +12,7 @@ import { toBase64, fromBase64 } from './bytes.js';
 import { looksLikeMime, parseMime } from './mime.js';
 import { checkForUpdate } from './update.js';
 import { sessionKey } from './session-key.js';
-import { findKeys } from './key-lookup.js';
+import { findKeys, publishKey } from './key-lookup.js';
 import { makeSync } from './sync.js';
 import { makeBackup, readBackup } from './backup.js';
 import { listServices, registerScripts, setService } from './services.js';
@@ -162,6 +162,18 @@ async function handleCreateKey({ name, email, passphrase, rememberPassphrase }) 
 async function handleBackedUp() {
   await api.storage.local.remove('unbackedKey');
   return handleGetKeyInfo();
+}
+
+// Lists the public half of your key on keys.openpgp.org. Publishing is hard to
+// take back, so a new key must be backed up first.
+async function handlePublishKey() {
+  const { privateKey, unbackedKey } = await api.storage.local.get(['privateKey', 'unbackedKey']);
+  if (!privateKey) throw codedError('NO_KEY', 'No private key has been added yet.');
+  const key = await openpgp.readPrivateKey({ armoredKey: privateKey });
+  if (unbackedKey === key.getFingerprint()) throw codedError('NOT_BACKED_UP', 'Back up your key before you publish it.');
+  const emails = key.users.map((u) => u.userID?.email).filter(Boolean);
+  if (!emails.length) throw codedError('NO_ADDRESS', 'This key has no email address, so it can\u2019t be listed.');
+  return publishKey(key.toPublic().armor(), emails, (...args) => fetch(...args));
 }
 
 // The two files that move a key to GnuPG or another app. The key stays locked
@@ -392,6 +404,7 @@ const handlers = {
     createKey: handleCreateKey,
     backedUp: handleBackedUp,
     exportKey: handleExportKey,
+    publishKey: handlePublishKey,
     getSync: handleGetSync,
     setSync: handleSetSync,
     exportBackup: handleExportBackup,

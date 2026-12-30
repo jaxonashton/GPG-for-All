@@ -21,7 +21,7 @@ test('encrypting, signing, files and public keys are on', () => {
 });
 
 test('the other unfinished features stay off', () => {
-  for (const type of ['findKey', 'getSync', 'setSync', 'exportBackup', 'restoreBackup', 'createKey', 'backedUp']) {
+  for (const type of ['findKey', 'getSync', 'setSync', 'exportBackup', 'restoreBackup', 'createKey', 'backedUp', 'publishKey']) {
     assert.equal(answers(type), false, type);
   }
 });

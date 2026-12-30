@@ -27,6 +27,7 @@ export async function keyFlow(page, { downloads, until, check }) {
   await click('#createform button');
   await says('current', 'new@example.com');
   check('creates a key and asks for a backup', !(await hidden('unbacked')) && await hidden('createform'));
+  check('no publishing before the backup', await hidden('publish'));
   const fingerprint = (await text('current')).match(/Fingerprint: ([0-9A-F ]+)/)[1];
 
   await fill({ keyfilepass: 'not the passphrase' });
@@ -46,6 +47,10 @@ export async function keyFlow(page, { downloads, until, check }) {
   await until('offer', async () => !(await hidden('havebackup')));
   await click('#havebackup');
   check('the reminder goes once the backup is confirmed', await until('backed up', () => hidden('unbacked')));
+  // Cancel only: a test must never publish to the real server.
+  await click('#publish');
+  await page.answer(false);
+  check('offers to publish, and cancelling sends nothing', !(await hidden('publish')) && (await text('publishstatus')) === '');
 
   await click('#remove');
   await page.answer(false);

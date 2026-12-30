@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as openpgp from 'openpgp';
-import { findKeys, wkdHash, wkdUrls } from '../src/key-lookup.js';
+import { findKeys, publishKey, wkdHash, wkdUrls } from '../src/key-lookup.js';
 import { keyEmails } from '../src/pgp.js';
 
 const make = (userIDs, extra = {}) => openpgp.generateKey({ type: 'ecc', curve: 'curve25519Legacy', userIDs, format: 'object', ...extra });
@@ -62,4 +62,37 @@ test('ignores a key for somebody else, or an expired one', async () => {
 test('says when the key server cannot answer', async () => {
   await assert.rejects(findKeys('bob@example.com', network({ 'https://keys.openpgp.org/': 429 })), { code: 'LOOKUP_FAILED', message: /too many/ });
   await assert.rejects(findKeys('bob@example.com', network({})), { code: 'LOOKUP_FAILED' });
+});
+
+// A pretend keys.openpgp.org that records what was posted to it.
+const server = (status, posted, fail) => async (url, options) => {
+  posted.push([url.split('/').pop(), JSON.parse(options.body)]);
+  if (fail) return new Response(JSON.stringify({ error: 'bad key' }), { status: fail });
+  return Response.json({ key_fpr: 'AB', token: 'the-token', status });
+};
+
+test('publishing uploads the key, then asks to confirm the unlisted addresses', async () => {
+  const posted = [];
+  const res = await publishKey('PUBLIC', ['a@example.com', 'b@example.com'], server({ 'a@example.com': 'unpublished', 'b@example.com': 'published' }, posted));
+  assert.deepEqual(res, { sent: ['a@example.com'], published: ['b@example.com'] });
+  assert.deepEqual(posted, [['upload', { keytext: 'PUBLIC' }], ['request-verify', { token: 'the-token', addresses: ['a@example.com'] }]]);
+});
+
+test('publishing sends no email when already listed, and says when it fails', async () => {
+  const posted = [];
+  await publishKey('PUBLIC', ['a@example.com'], server({ 'a@example.com': 'published' }, posted));
+  assert.equal(posted.length, 1);
+  await assert.rejects(publishKey('PUBLIC', ['a@example.com'], server({ 'a@example.com': 'revoked' }, [])), /will not list/);
+  await assert.rejects(publishKey('PUBLIC', ['a@example.com'], server({}, [], 400)), /bad key/);
+  await assert.rejects(publishKey('PUBLIC', ['a@example.com'], server({}, [], 429)), /too many/);
+  await assert.rejects(publishKey('PUBLIC', ['a@example.com'], async () => { throw new TypeError(); }), /Could not reach/);
+});
+
+test('publishing matches the addresses as keys.openpgp.org writes them', async () => {
+  const posted = [];
+  const status = { 'jane@example.com': 'unpublished', 'jo@xn--bcher-kva.example': 'published', 'old@example.com': 'unpublished' };
+  const res = await publishKey('PUBLIC', ['Jane@Example.COM', 'jo@B\u00fccher.example'], server(status, posted));
+  // An address the server has from an older copy of the key is left alone.
+  assert.deepEqual(res, { sent: ['jane@example.com'], published: ['jo@xn--bcher-kva.example'] });
+  assert.deepEqual(posted[1][1].addresses, ['jane@example.com']);
 });

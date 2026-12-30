@@ -97,6 +97,7 @@ test('a new key is never written over, and is flagged until backed up', async ()
   assert.match(made.publicKey, /BEGIN PGP PUBLIC KEY/);
   assert.ok(!store.passphrase);
   assert.equal((await call({ type: 'saveKey', privateKey: me.privateKey })).error.code, 'NOT_BACKED_UP');
+  assert.equal((await call({ type: 'publishKey' })).error.code, 'NOT_BACKED_UP');
 
   const file = await call({ type: 'exportBackup', password: 'backup password', includePrivateKey: true });
   assert.equal((await call({ type: 'backedUp' })).unbacked, false);
