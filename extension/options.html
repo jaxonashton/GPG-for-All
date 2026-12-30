@@ -59,9 +59,22 @@
     <button type="submit">Create my key</button>
   </form>
   <p id="createstatus"></p>
+  <form id="keyfileform" hidden>
+    <h2>Back up your key</h2>
+    <label for="keyfilepass">Your key's passphrase</label>
+    <input id="keyfilepass" type="password" autocomplete="off">
+    <p class="hint">You get two files: your key, still locked by this passphrase, and a revocation certificate, which cancels the key if it's lost or stolen. Keep them apart. Importing both into GnuPG cancels the key.</p>
+    <button type="submit">Get backup files</button>
+  </form>
+  <p id="keyfiles"></p>
+  <p id="keyfilestatus"></p>
   </div>
 
   <form id="form">
+    <div data-preview="on" hidden>
+    <label for="keyfile">Choose a key file, or paste the key below</label>
+    <input id="keyfile" type="file" accept=".asc,.gpg,.txt">
+    </div>
     <label for="key">Armored private key</label>
     <textarea id="key" required spellcheck="false" placeholder="-----BEGIN PGP PRIVATE KEY BLOCK-----"></textarea>
     <p class="hint">Copy it with: <code>gpg --export-secret-key -a "Your Name" | pbcopy</code></p>
@@ -98,6 +111,7 @@
   <p id="pubstatus"></p>
 
   <h1>Sync and backup</h1>
+  <p class="hint">This file holds your settings and saved public keys, and your private key if you tick the box. To move only your key to another app, use <strong>Back up your key</strong> above.</p>
   <div id="syncbox" hidden>
     <label class="inline"><input id="sync" type="checkbox"> Sync my email services and saved public keys with my browser account</label>
     <p class="hint">Your browser sends them to Google or Mozilla so they reach your other computers. Your private key and passphrase are never synced.</p>
