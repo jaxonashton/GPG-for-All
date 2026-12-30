@@ -1,15 +1,18 @@
 // Runs build/chromium in a hidden Chrome with a throwaway profile, against a
 // mock www.icloud.com, mail.google.com, Outlook and mail.yahoo.com. The real pages may be laid out differently.
 //   npm run chromium && npm run test:chrome
+//   npm run chromium:compose && COMPOSE=1 npm run test:chrome
 import { spawn } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { CSP, EVIL, HOST_ID, PASS, corsFor, me, pageFor, redirectFor, sealed } from './pages.mjs';
+import * as openpgp from 'openpgp';
+import { CSP, EVIL, HOST_ID, PASS, bob, corsFor, me, pageFor, redirectFor, sealed } from './pages.mjs';
 
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
-const BUILD = `build/chromium`;
+const COMPOSE = process.env.COMPOSE === '1';
+const BUILD = `build/chromium${COMPOSE ? '-compose' : ''}`;
 const offByDefault = ',outlook:false,yahoo:false';
 
 const profile = mkdtempSync(join(tmpdir(), 'gpgmail-'));
@@ -35,7 +38,7 @@ const until = async (name, f) => {
 };
 let failed = 0;
 const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : detail); };
-const timeout = setTimeout(() => { console.log('FAIL overall timeout'); chrome.kill(); process.exit(1); }, 50000);
+const timeout = setTimeout(() => { console.log('FAIL overall timeout'); chrome.kill(); process.exit(1); }, 90000);
 
 async function open(url, setup) {
   const { targetId } = await cdp('Target.createTarget', { url: 'about:blank' });
@@ -97,7 +100,21 @@ async function each(page, fn, ...args) {
   }
   return out;
 }
-const buttons = async (page) => (await each(page, function () { return !this.querySelector('.fab').hidden; }));
+const buttons = async (page) => (await each(page, function () { return !this.querySelector('.fab.decrypt').hidden; }));
+// The closed shadow roots holding the button under each draft.
+async function drafts(page) {
+  const { root } = await cdp('DOM.getDocument', { depth: -1, pierce: true }, page.sessionId);
+  const found = [];
+  (function walk(n) {
+    if (n.attributes?.includes('data-gpgmail-compose')) found.push(n.shadowRoots[0].nodeId);
+    (n.children || []).forEach(walk);
+  }(root));
+  return found;
+}
+const pressDraft = async (page, i) => {
+  const { object } = await cdp('DOM.resolveNode', { nodeId: (await drafts(page))[i] }, page.sessionId);
+  await cdp('Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: "function () { this.querySelector('button').click(); }" }, page.sessionId);
+};
 const click = (page, text) => each(page, function (t) { [...this.querySelectorAll('button')].filter((b) => b.textContent.includes(t) && !b.hidden).pop()?.click(); }, text);
 const dialog = async (page) => (await each(page, function () { return this.querySelector('.dialog')?.textContent || ''; })).join('');
 const type = (page, text) => each(page, function (t) { const i = this.querySelector('input[type=password]'); if (i) i.value = t; }, text);
@@ -291,6 +308,60 @@ try {
     await type(yahoo, PASS); await click(yahoo, 'Unlock');
     const read = await until('yahoo text', async () => { const t = await yahoo.evaluate("document.querySelector('[role=main]').innerText"); return t.includes('Secret one') && t; });
     check('Yahoo Mail decrypts in place', read.includes('Hi there') && read.includes('Regards'), read);
+  }
+
+  const composing = await open('https://mail.google.com/compose', mock);
+  await until('compose page', async () => (await buttons(composing)).includes(true));
+  await new Promise((r) => setTimeout(r, 1200));
+  const draft = (page, id) => page.evaluate(`document.querySelector('#${id} [role=textbox]').innerText`);
+  if (!COMPOSE) {
+    check('a normal build adds nothing to drafts', (await drafts(composing)).length === 0);
+    check('and has no public key settings', await options.evaluate("document.getElementById('pubform').offsetParent === null"));
+  } else {
+    await options.evaluate(`document.getElementById('pubkey').value=${JSON.stringify(bob.publicKey)};document.querySelector('#pubform button').click()`);
+    check('settings save a public key', await until('pubkey', () => options.evaluate("document.getElementById('pubkeys').textContent.includes('bob@example.com')")));
+    check('one button under each draft, and no floating one', (await drafts(composing)).length === 2
+      && (await each(composing, function () { return this.querySelector('.fab.compose').hidden; }))[0]);
+    const to = async (page) => (await each(page, function () { return this.querySelector('.dialog input[type=text]').value; }))[0];
+    await pressDraft(composing, 1);
+    await until('second dialog', async () => (await dialog(composing)).includes('Recipients'));
+    check('an empty To field stays empty, not filled from the inbox', (await to(composing)) === '', await to(composing));
+    check('warns about an attached file', (await dialog(composing)).includes('Attached files are sent as they are'));
+    const choices = (await each(composing, function () {
+      return [...this.querySelectorAll('.dialog option')].map((o) => o.value).join()
+        + [...this.querySelectorAll('.dialog label.inline, .dialog input[type=file]')].filter((el) => el.offsetParent).length;
+    }))[0];
+    check('no file or subject choices yet', choices === 'encrypt-sign,encrypt,sign0', choices);
+    await click(composing, 'Cancel');
+    await pressDraft(composing, 0);
+    await until('first dialog', async () => (await dialog(composing)).includes('Recipients'));
+    check('recipients come from that draft only', (await to(composing)) === 'bob@example.com', await to(composing));
+    check('no attachment warning without one', !(await dialog(composing)).includes('Attached files'));
+    await options.evaluate("chrome.storage.session.clear()");
+    await click(composing, 'Apply');
+    await until('signing passphrase', async () => (await dialog(composing)).includes('Passphrase needed'));
+    await type(composing, PASS); await click(composing, 'Unlock');
+    const written = await until('armored', async () => { const t = await draft(composing, 'one'); return t.includes('END PGP MESSAGE') && t; });
+    const opened = await openpgp.decrypt({
+      message: await openpgp.readMessage({ armoredMessage: written.trim() }),
+      decryptionKeys: await openpgp.readPrivateKey({ armoredKey: bob.privateKey }),
+      verificationKeys: await openpgp.readKey({ armoredKey: me.publicKey }),
+      expectSigned: true,
+    });
+    check('the recipient can read it, signed', opened.data === 'Meet at noon', opened.data);
+    check('the other draft and the subject are untouched', (await draft(composing, 'two')) === 'Second draft'
+      && (await composing.evaluate("document.querySelector('#one input').value")) === 'Plans');
+    const reply = await open('https://mail.google.com/reply', mock);
+    await until('reply button', async () => (await drafts(reply)).length === 1);
+    await pressDraft(reply, 0);
+    check('a folded quote stops it', await until('folded', async () => (await dialog(reply)).includes('Show the quoted text first'))
+      && (await draft(reply, 'one')) === 'Reply');
+    await click(reply, 'OK');
+    await reply.evaluate("document.querySelector('[aria-label=\\'Show trimmed content\\']').remove()");
+    await pressDraft(reply, 0);
+    await until('reply dialog', async () => (await dialog(reply)).includes('Recipients'));
+    check('a reply ignores the addresses in the thread', (await to(reply)) === 'bob@example.com', await to(reply));
+    await click(reply, 'Cancel');
   }
 
   await tick('gmail');

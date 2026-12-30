@@ -25,7 +25,15 @@ ARCHS="arm64"
 SDK=$(xcrun --show-sdk-path)
 
 OUT=build
-APP="$OUT/GPGmail.app"
+# Test builds get their own name and bundle ID, so they sit beside the released
+# app and never share its saved key.
+NAME=GPGmail
+ID=local.gpgmail
+if [ "$GPGMAIL_PREVIEW" = "1" ] || [ "$GPGMAIL_COMPOSE" = "1" ]; then
+  NAME="GPGmail test"
+  ID=local.gpgmail.test
+fi
+APP="$OUT/$NAME.app"
 APPEX="$APP/Contents/PlugIns/GPGmail Extension.appex"
 
 npm run --silent build
@@ -33,7 +41,7 @@ npm run --silent build
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APPEX/Contents/MacOS" "$APPEX/Contents/Resources"
 
-fill() { sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" -e "s/__MIN_OS__/$MIN_OS/" "$1" > "$2"; }
+fill() { sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" -e "s/__MIN_OS__/$MIN_OS/" -e "s/local\.gpgmail/$ID/" "$1" > "$2"; }
 fill native/App-Info.plist "$APP/Contents/Info.plist"
 fill native/Extension-Info.plist "$APPEX/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
@@ -62,15 +70,24 @@ done
 universal "$APPEX/Contents/MacOS/GPGmail Extension"
 
 echo "Compiling app..."
+sed "s/local\.gpgmail/$ID/" native/main.swift > "$OUT/main.swift"
 for a in $ARCHS; do
   compile "$a" "$APP/Contents/MacOS/GPGmail" \
     -module-name GPGmail -framework AppKit -framework SafariServices \
-    native/main.swift
+    "$OUT/main.swift"
 done
 universal "$APP/Contents/MacOS/GPGmail"
+rm "$OUT/main.swift"
 
 # The web extension itself: manifest, scripts, options page, icons.
 rsync -a --exclude '*.LEGAL.txt' extension/ "$APPEX/Contents/Resources/"
+if [ "$NAME" != GPGmail ]; then
+  # So the two can be told apart in Finder and in Safari's settings.
+  for plist in "$APP/Contents/Info.plist" "$APPEX/Contents/Info.plist"; do
+    plutil -replace CFBundleDisplayName -string "$NAME" "$plist"
+  done
+  sed -i '' 's/"name": "[^"]*"/"name": "GPGmail test"/' "$APPEX/Contents/Resources/manifest.json"
+fi
 # App icon from the extension's PNGs.
 ICONSET="$OUT/AppIcon.iconset"
 rm -rf "$ICONSET" && mkdir -p "$ICONSET"
@@ -103,7 +120,7 @@ if [ "$1" = "--dmg" ]; then
 fi
 
 if [ "$1" = "--install" ]; then
-  DEST="$HOME/Applications/GPGmail.app"
+  DEST="$HOME/Applications/$NAME.app"
   mkdir -p "$HOME/Applications"
   rm -rf "$DEST"
   cp -R "$APP" "$DEST"

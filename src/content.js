@@ -48,7 +48,7 @@ shadow.innerHTML = `
     .dialog input[type=text], .dialog select { width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px;
       border: 1px solid #bbb; border-radius: 4px; margin: 4px 0 0; background: #fff; color: #202124; }
     .dialog .error { color: #c5221f; }
-    .dialog [hidden] { display: none; }
+    .dialog [hidden] { display: none !important; } /* label.inline would show it anyway */
     .dialog.wide { width: 600px; max-width: 90vw; max-height: 80vh; overflow: auto; }
     .dialog .meta { white-space: pre-wrap; color: #5f6368; font-size: 12px; margin: 0 0 8px; }
     .dialog .from-note { color: #5f6368; font-size: 12px; margin: 0 0 12px; }
@@ -78,7 +78,7 @@ fab.addEventListener('click', () => {
     .catch((err) => showMessage('Something went wrong', err.message))
     .finally(() => { fab.disabled = false; });
 });
-composeFab.addEventListener('click', () => protectCompose().catch((err) => showMessage('Something went wrong', err.message)));
+composeFab.addEventListener('click', () => protectCompose(lastBody).catch((err) => showMessage('Something went wrong', err.message)));
 
 function mount() {
   if (!document.getElementById(HOST_ID)) document.body.appendChild(host);
@@ -116,28 +116,97 @@ document.addEventListener('focusin', (e) => {
   if (body && !body.closest(`#${HOST_ID}`)) lastBody = body;
 }, true);
 
-if (globalThis.__PREVIEW__ && IS_GMAIL) {
-  setInterval(() => {
-    if (lastBody && !lastBody.isConnected) lastBody = null;
-    composeFab.hidden = !(isOn && lastBody && lastBody.offsetParent !== null);
-  }, 800);
+// Each draft gets its own button under the message, so it is clear which one it
+// changes. It is our own element beside Gmail's box, never inside it, so it can't
+// end up in the email. The floating button only appears if that one can't be seen.
+const COMPOSE_ATTR = 'data-gpgmail-compose';
+const composeButtons = new Map(); // message box -> the element holding its button
+
+function composeButton(body) {
+  const holder = document.createElement('div');
+  holder.setAttribute(COMPOSE_ATTR, '');
+  holder.style.cssText = 'position:sticky;bottom:0;z-index:1;display:flex;justify-content:flex-end;padding:4px 0;';
+  const root = holder.attachShadow({ mode: 'closed' });
+  root.innerHTML = `<style>
+    button { font: 600 13px -apple-system, system-ui, sans-serif; color: #fff; background: #1a73e8;
+      border: 0; border-radius: 16px; padding: 6px 14px; cursor: pointer; }
+    button:hover { background: #1765cc; }
+    button[disabled] { opacity: .6; cursor: progress; }
+  </style><button type="button">🔒 Encrypt / Sign</button>`;
+  const button = root.querySelector('button');
+  button.addEventListener('click', () => {
+    button.disabled = true;
+    protectCompose(body)
+      .catch((err) => showMessage('Something went wrong', err.message))
+      .finally(() => { button.disabled = false; });
+  });
+  return holder;
+}
+
+function syncComposeButtons() {
+  // The signature editor in Gmail's settings is the same kind of box.
+  const wanted = isOn && !location.hash.startsWith('#settings');
+  for (const [body, holder] of composeButtons) {
+    if (wanted && body.isConnected) continue;
+    holder.remove();
+    composeButtons.delete(body);
+  }
+  if (wanted) {
+    for (const body of document.querySelectorAll(BODY_SELECTOR)) {
+      if (body.parentElement.closest('[contenteditable="true"]')) continue;
+      let holder = composeButtons.get(body);
+      if (!holder) composeButtons.set(body, holder = composeButton(body));
+      if (holder.parentNode !== body.parentNode) body.after(holder);
+    }
+  }
+  if (lastBody && !lastBody.isConnected) lastBody = null;
+  composeFab.hidden = !(wanted && lastBody && lastBody.offsetParent !== null
+    && !composeButtons.get(lastBody)?.getClientRects().length);
+}
+
+if (globalThis.__COMPOSE__ && IS_GMAIL) {
+  setInterval(syncComposeButtons, 800);
 } else {
   composeFab.remove();
 }
 
-function detectRecipients(body) {
-  let el = body.parentElement;
-  for (let depth = 0; el && depth < 20; depth++, el = el.parentElement) {
-    const found = new Set();
-    const nodes = el.querySelectorAll('[email], [data-hovercard-id], input[name="to"], input[name="cc"], input[name="bcc"]');
-    for (const node of nodes) {
-      for (const value of [node.getAttribute('email'), node.getAttribute('data-hovercard-id'), node.value]) {
-        if (value) for (const m of value.matchAll(EMAIL_RE)) found.add(m[0].toLowerCase());
-      }
-    }
-    if (found.size) return [...found];
+// The part of the page that belongs to one draft: as far up from the message box
+// as we can go without taking in another draft, a received email or the inbox.
+// Gmail's To field is 15 steps above the box, and the compose window 23.
+function composeRoot(body) {
+  let root = body;
+  for (let el = body.parentElement, depth = 0; el && el !== document.body && depth < 40; el = el.parentElement, depth++) {
+    if (el.querySelectorAll(BODY_SELECTOR).length > 1 || el.matches('[role="main"]')
+      || el.querySelector('[data-message-id], [role="main"]')) break;
+    root = el;
+    if (el.matches('[role="dialog"]')) break;
   }
-  return [];
+  return root;
+}
+
+function detectRecipients(body) {
+  const found = new Set();
+  const nodes = composeRoot(body).querySelectorAll('[email], [data-hovercard-id], input[name="to"], input[name="cc"], input[name="bcc"]');
+  for (const node of nodes) {
+    if (body.contains(node)) continue; // people mentioned in the message
+    for (const value of [node.getAttribute('email'), node.getAttribute('data-hovercard-id'), node.value]) {
+      if (value) for (const m of value.matchAll(EMAIL_RE)) found.add(m[0].toLowerCase());
+    }
+  }
+  return [...found];
+}
+
+// What would not be protected. Gmail marks each attached file with both of these;
+// the label is in English.
+function hasAttachments(body) {
+  return Boolean(composeRoot(body).querySelector('input[name="attach"], [aria-label^="Attachment:"]'));
+}
+
+// A reply's quoted text can be folded away outside the box, and still be sent.
+// Gmail's label here is in English.
+function hasFoldedQuote(body) {
+  const fold = '[aria-label="Show trimmed content"], [data-tooltip="Show trimmed content"]';
+  return [...composeRoot(body).querySelectorAll(fold)].some((el) => el.getClientRects().length > 0);
 }
 
 // Replaces the whole message with `text`, the way typing would, so Gmail's
@@ -170,12 +239,7 @@ const MAX_CHROMIUM_FILE_BYTES = 45 * 1024 * 1024;
 const HIDDEN_SUBJECT = 'Encrypted message';
 
 function findSubjectInput(body) {
-  let el = body.parentElement;
-  for (let depth = 0; el && depth < 20; depth++, el = el.parentElement) {
-    const input = el.querySelector('input[name="subjectbox"]');
-    if (input) return input;
-  }
-  return null;
+  return composeRoot(body).querySelector('input[name="subjectbox"]');
 }
 
 function setSubject(input, value) {
@@ -220,17 +284,24 @@ async function showProtectError(error) {
   }
 }
 
-async function protectCompose() {
-  const body = lastBody && lastBody.isConnected ? lastBody : null;
-  if (!body) {
+async function protectCompose(body) {
+  if (!body || !body.isConnected) {
     await showMessage('No message open', 'Click inside the message you are writing, then try again.');
     return;
   }
+  if (hasFoldedQuote(body)) {
+    await showMessage('Show the quoted text first', 'This reply has quoted text folded away, which would be sent unprotected. Click the three dots under your message, then click Encrypt / Sign again.');
+    return;
+  }
   const text = body.innerText.replace(/\u00a0/g, ' ').trim();
-  const subjectInput = findSubjectInput(body);
+  const subjectInput = globalThis.__PREVIEW__ ? findSubjectInput(body) : null;
   const subject = subjectInput ? subjectInput.value.trim() : '';
   const hasSubject = Boolean(subject) && subject !== HIDDEN_SUBJECT;
-  const choice = await askComposeOptions(detectRecipients(body), hasSubject);
+  const warnings = [
+    hasAttachments(body) && 'Attached files are sent as they are: not encrypted or signed.',
+    body.querySelector('img') && 'Pictures in the message will be removed.',
+  ].filter(Boolean);
+  const choice = await askComposeOptions(detectRecipients(body), hasSubject, warnings);
   if (!choice) return;
   if (choice.mode.startsWith('files')) {
     await encryptFiles(choice);
@@ -240,7 +311,6 @@ async function protectCompose() {
     await showMessage('Nothing to protect', 'Write your message first, then click Encrypt / Sign.');
     return;
   }
-
   composeFab.disabled = true;
   try {
     // The real subject travels inside the encrypted text; Gmail's own subject
@@ -296,7 +366,7 @@ async function encryptFiles({ mode, recipients, files }) {
   }
 }
 
-function askComposeOptions(detected, hasSubject) {
+function askComposeOptions(detected, hasSubject, warnings) {
   return openDialog((dialog, close) => {
     addHeading(dialog, 'Encrypt / Sign', 'Replaces your message with the protected version. Anything already typed in Gmail has been saved as a draft by Gmail.');
     const modeLabel = document.createElement('label');
@@ -304,7 +374,7 @@ function askComposeOptions(detected, hasSubject) {
     const mode = document.createElement('select');
     for (const [value, name] of [
       ['encrypt-sign', 'Encrypt and sign'], ['encrypt', 'Encrypt only'], ['sign', 'Sign only'],
-      ['files-sign', 'Encrypt files and sign'], ['files', 'Encrypt files only'],
+      ...(globalThis.__PREVIEW__ ? [['files-sign', 'Encrypt files and sign'], ['files', 'Encrypt files only']] : []),
     ]) {
       const option = document.createElement('option');
       option.value = value;
@@ -346,7 +416,14 @@ function askComposeOptions(detected, hasSubject) {
     };
     mode.addEventListener('change', update);
     update();
-    dialog.append(modeLabel, toLabel, subjectLabel, filesLabel, problem);
+    dialog.append(modeLabel, toLabel, subjectLabel, filesLabel);
+    for (const text of warnings) {
+      const warning = document.createElement('p');
+      warning.className = 'error';
+      warning.textContent = text;
+      dialog.appendChild(warning);
+    }
+    dialog.appendChild(problem);
 
     const go = () => {
       const recipients = (to.value.match(EMAIL_RE) || []).map((e) => e.toLowerCase());

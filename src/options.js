@@ -146,8 +146,11 @@ $('pubform').addEventListener('submit', async (e) => {
   showPublicKeys(res.keys);
 });
 
-if (globalThis.__PREVIEW__) {
+if (globalThis.__COMPOSE__) {
   send({ type: 'listPublicKeys' }).then((res) => { if (!res.error) showPublicKeys(res.keys); });
+}
+
+if (globalThis.__PREVIEW__) {
   $('findform').addEventListener('submit', (e) => {
     e.preventDefault();
     findKey($('findemail').value.trim());

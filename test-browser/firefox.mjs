@@ -3,6 +3,7 @@
 // differently. Every request goes to a local server, so nothing reaches the
 // internet.
 //   npm run firefox && npm run test:firefox
+//   npm run firefox:compose && COMPOSE=1 npm run test:firefox
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
@@ -10,12 +11,15 @@ import https from 'node:https';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { CSP, EVIL, HOST_ID, PASS, corsFor, me, pageFor, redirectFor, sealed } from './pages.mjs';
+import * as openpgp from 'openpgp';
+import { CSP, EVIL, HOST_ID, PASS, bob, corsFor, me, pageFor, redirectFor, sealed } from './pages.mjs';
 import { OUTLOOK_HOSTS } from '../src/outlook-hosts.js';
 
+const COMPOSE = process.env.COMPOSE === '1';
 const FIREFOX = process.env.FIREFOX || '/Applications/Firefox.app/Contents/MacOS/firefox';
 const offByDefault = ',outlook:false,yahoo:false';
-const ADDON_ID = 'gpg-for-gmail@jaxonashton.github.io';
+const ADDON_ID = process.env.COMPOSE === '1' || process.env.PREVIEW === '1'
+  ? 'gpg-for-gmail-test@jaxonashton.github.io' : 'gpg-for-gmail@jaxonashton.github.io';
 const dir = mkdtempSync(join(tmpdir(), 'gpgmail-firefox-'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const listen = (server) => new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)));
@@ -56,7 +60,7 @@ const firefox = spawn(FIREFOX, ['--headless', '--no-remote', '--marionette', '--
   env: { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1' }, // lets the test see the closed shadow root
 });
 const exited = new Promise((r) => firefox.once('exit', r));
-const timeout = setTimeout(() => { console.log('FAIL overall timeout'); firefox.kill('SIGKILL'); process.exit(1); }, 55000);
+const timeout = setTimeout(() => { console.log('FAIL overall timeout'); firefox.kill('SIGKILL'); process.exit(1); }, 90000);
 
 let socket;
 for (let i = 0; !socket; i++) {
@@ -110,7 +114,7 @@ const has = (path, words) => until(words, async () => (await text(path)).include
 
 try {
   await cmd('WebDriver:NewSession', { acceptInsecureCerts: true });
-  await cmd('Addon:Install', { path: resolve(`build/firefox`), temporary: true });
+  await cmd('Addon:Install', { path: resolve(`build/firefox${COMPOSE ? '-compose' : ''}`), temporary: true });
   const info = await inBrowser((addon) => {
     const p = WebExtensionPolicy.getByID(addon);
     return { host: p.mozExtensionHostname };
@@ -264,6 +268,55 @@ try {
     await until('services', ticked);
     await tick('yahoo');
     check('turning Yahoo Mail off gives its access back', await has([], 'Yahoo Mail is off') && !(await sites()).includes('yahoo'), await sites());
+  }
+
+  const drafts = () => run(() => document.querySelectorAll('[data-gpgmail-compose]').length);
+  const pressDraft = (i) => run((n) => { document.querySelectorAll('[data-gpgmail-compose]')[n].openOrClosedShadowRoot.querySelector('button').click(); }, i);
+  const draft = (id) => run((d) => document.querySelector(`#${d} [role=textbox]`).innerText, id);
+  const to = () => ui(function () { return this.querySelector('.dialog input[type=text]').value; });
+  if (!COMPOSE) {
+    await go('https://mail.google.com/compose');
+    await until('compose page', async () => (await button())?.shown);
+    await sleep(1200);
+    check('a normal build adds nothing to drafts', (await drafts()) === 0);
+  } else {
+    await go(`moz-extension://${info.host}/options.html`);
+    await has([], 'me@example.com');
+    await run((key) => { document.getElementById('pubkey').value = key; document.querySelector('#pubform button').click(); }, bob.publicKey);
+    check('settings save a public key', await has([], 'bob@example.com'));
+    await go('https://mail.google.com/compose');
+    await until('draft buttons', async () => (await drafts()) === 2);
+    await pressDraft(1);
+    await until('second dialog', async () => (await dialog()).includes('Recipients'));
+    check('an empty To field stays empty, not filled from the inbox', (await to()) === '', await to());
+    check('warns about an attached file', (await dialog()).includes('Attached files are sent as they are'));
+    await click('Cancel');
+    await pressDraft(0);
+    await until('first dialog', async () => (await dialog()).includes('Recipients'));
+    check('recipients come from that draft only', (await to()) === 'bob@example.com', await to());
+    await click('Apply');
+    // The key may still be unlocked from reading mail above.
+    const asked = await until('passphrase or result', async () => ((await dialog()).includes('Passphrase needed') ? 'ask' : (await draft('one')).includes('END PGP') && 'done'));
+    if (asked === 'ask') { await type(PASS); await click('Unlock'); }
+    const written = await until('armored', async () => { const t = await draft('one'); return t.includes('END PGP MESSAGE') && t; });
+    const read = await openpgp.decrypt({
+      message: await openpgp.readMessage({ armoredMessage: written.trim() }),
+      decryptionKeys: await openpgp.readPrivateKey({ armoredKey: bob.privateKey }),
+      verificationKeys: await openpgp.readKey({ armoredKey: me.publicKey }),
+      expectSigned: true,
+    });
+    check('the recipient can read it, signed', read.data === 'Meet at noon', read.data);
+    check('the other draft is untouched', (await draft('two')) === 'Second draft');
+    await go('https://mail.google.com/reply');
+    await until('reply button', async () => (await drafts()) === 1);
+    await pressDraft(0);
+    check('a folded quote stops it', await until('folded', async () => (await dialog()).includes('Show the quoted text first')) && (await draft('one')) === 'Reply');
+    await click('OK');
+    await run(() => document.querySelector('[aria-label="Show trimmed content"]').remove());
+    await pressDraft(0);
+    await until('reply dialog', async () => (await dialog()).includes('Recipients'));
+    check('a reply ignores the addresses in the thread', (await to()) === 'bob@example.com', await to());
+    await click('Cancel');
   }
 
   await go(`moz-extension://${info.host}/options.html`);

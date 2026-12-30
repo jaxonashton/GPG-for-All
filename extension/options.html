@@ -77,9 +77,10 @@
   </form>
   <p id="status"></p>
 
-  <div data-preview="on" hidden>
+  <div data-compose hidden>
   <h1>Recipients' public keys</h1>
-  <p class="hint">To encrypt an email, GPG for Gmail needs the recipient's public key. Saved keys stay on this computer unless you turn on sync. Nothing is looked up online unless you search.</p>
+  <p class="hint">To encrypt an email, GPG for Gmail needs the recipient's public key. Saved keys stay on this computer<span data-preview="on" hidden> unless you turn on sync</span>. Nothing is looked up online<span data-preview="on" hidden> unless you search</span>.</p>
+  <div data-preview="on" hidden>
   <form id="findform">
     <label for="findemail">Find a key by email address</label>
     <input id="findemail" type="email" required autocomplete="off" placeholder="name@example.com">
@@ -88,6 +89,7 @@
   </form>
   <p id="findstatus"></p>
   <div id="findresults"></div>
+  </div>
   <ul id="pubkeys"></ul>
   <form id="pubform">
     <label for="pubkey">Add public key(s)</label>
@@ -96,7 +98,9 @@
     <button type="submit">Add key</button>
   </form>
   <p id="pubstatus"></p>
+  </div>
 
+  <div data-preview="on" hidden>
   <h1>Sync and backup</h1>
   <div id="syncbox" hidden>
     <label class="inline"><input id="sync" type="checkbox"> Sync my email services and saved public keys with my browser account</label>

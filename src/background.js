@@ -174,14 +174,14 @@ async function handleAddPublicKeys({ armored }) {
     added.push(key);
   }
   await api.storage.local.set({ publicKeys: stored });
-  const problem = await copyOut(() => sync.pushKeys(added));
+  const problem = globalThis.__PREVIEW__ ? await copyOut(() => sync.pushKeys(added)) : {};
   return { ...(await handleListPublicKeys()), added: added.length, ...problem };
 }
 
 async function handleRemovePublicKey({ fingerprint }) {
   const kept = (await loadPublicKeys()).filter((k) => k.getFingerprint().toUpperCase() !== fingerprint);
   await api.storage.local.set({ publicKeys: kept.map((k) => k.armor()) });
-  const problem = await copyOut(() => sync.forgetKey(fingerprint));
+  const problem = globalThis.__PREVIEW__ ? await copyOut(() => sync.forgetKey(fingerprint)) : {};
   return { ...(await handleListPublicKeys()), ...problem };
 }
 
@@ -330,12 +330,15 @@ const handlers = {
   askFrames: handleAskFrames,
   frameMessages: handleFrameMessages,
   frameResults: handleFrameResults,
-  ...(globalThis.__PREVIEW__ && {
+  ...(globalThis.__COMPOSE__ && {
     encrypt: handleEncrypt,
-    encryptFile: handleEncryptFile,
     sign: handleSign,
     listPublicKeys: handleListPublicKeys,
     addPublicKeys: handleAddPublicKeys,
+    removePublicKey: handleRemovePublicKey,
+  }),
+  ...(globalThis.__PREVIEW__ && {
+    encryptFile: handleEncryptFile,
     findKey: handleFindKey,
     createKey: handleCreateKey,
     backedUp: handleBackedUp,
@@ -343,7 +346,6 @@ const handlers = {
     setSync: handleSetSync,
     exportBackup: handleExportBackup,
     restoreBackup: handleRestoreBackup,
-    removePublicKey: handleRemovePublicKey,
   }),
   saveKey: handleSaveKey,
   getKeyInfo: handleGetKeyInfo,
