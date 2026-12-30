@@ -97,17 +97,19 @@ export async function signText(text, signingKey) {
 // public keys we have on file.
 export async function signatureStatus(signatures, verificationKeys = []) {
   if (!signatures || signatures.length === 0) return { status: 'none' };
-  let invalid = null;
+  let failed = null;
   for (const sig of signatures) {
+    const key = verificationKeys.find((k) => k.getKeys(sig.keyID).length > 0);
+    const who = key ? { signer: key.getUserIDs()[0] || '', fingerprint: key.getFingerprint().toUpperCase(), emails: keyEmails(key) } : {};
     try {
       await sig.verified;
-      const signer = verificationKeys.find((k) => k.getKeys(sig.keyID).length > 0);
-      return { status: 'valid', signer: signer ? signer.getUserIDs()[0] || '' : '' };
+      return { status: 'valid', ...who };
     } catch (err) {
-      if (!/Could not find signing key/i.test(err.message)) invalid = err.message;
+      if (/Could not find signing key/i.test(err.message)) continue;
+      failed = { status: /revoked/i.test(err.message) ? 'revoked' : 'invalid', ...who, detail: err.message };
     }
   }
-  return invalid ? { status: 'invalid', detail: invalid } : { status: 'unknown' };
+  return failed || { status: 'unknown' };
 }
 
 // Decrypts armored text or binary bytes. `format` is 'utf8' for text or

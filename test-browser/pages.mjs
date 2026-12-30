@@ -19,6 +19,22 @@ export const sealed = await openpgp.encrypt({
     '--B--', ''].join('\r\n') }),
   encryptionKeys: await openpgp.readKey({ armoredKey: me.publicKey }),
 });
+// Messages for the signature checks. Carol revoked her key after signing.
+const generate = (name) => openpgp.generateKey({ type: 'ecc', curve: 'curve25519Legacy', userIDs: [{ name, email: `${name}@example.com` }], format: 'object' });
+const [bobKey, carolKey, daveKey] = await Promise.all(['bob', 'carol', 'dave'].map(generate));
+export const bob = { publicKey: bobKey.publicKey.armor(), fingerprint: bobKey.publicKey.getFingerprint().toUpperCase() };
+export const carol = { revoked: (await openpgp.revokeKey({ key: carolKey.privateKey, format: 'object' })).publicKey.armor() };
+const signed = async (text, signer) => openpgp.encrypt({
+  message: await openpgp.createMessage({ text }),
+  encryptionKeys: await openpgp.readKey({ armoredKey: me.publicKey }),
+  signingKeys: signer?.privateKey,
+});
+const block = (message) => `<div>${message.trim().split(/\r?\n/).join('<br>')}</div>`;
+const signedThread = (await Promise.all([
+  signed('From Bob', bobKey), signed('From nobody'), signed('From Dave', daveKey), signed('From Carol', carolKey),
+])).map(block).join('');
+const signedMime = await signed('Content-Type: text/plain\r\nFrom: Alice <alice@example.com>\r\nSubject: Signed subject\r\n\r\nSigned body\r\n', bobKey);
+
 const email = `<p>Hi there</p><div>${armored.trim().split(/\r?\n/).join('<br>')}</div><p>Regards</p>`;
 const escape = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 const pages = {
@@ -43,6 +59,9 @@ const pages = {
     return `<span>${link}<img></a><div>${link}Preview</a><span>${name}</span></div></span>`;
   }).join('')}</div>`,
   '/sealed': sealed,
+  '/signed': `<!doctype html><body>${signedThread}`,
+  '/signed-mime': '<!doctype html><body>Mail<div download_url="application/octet-stream:encrypted.asc:https://mail.google.com/sealed-signed">encrypted.asc</div>',
+  '/sealed-signed': signedMime,
   '/real-mime': '<!doctype html><body>Inbox<iframe src="/real-mime-app" width=900 height=600></iframe>',
   '/real-mime-app': '<!doctype html><body>List<iframe sandbox="allow-same-origin allow-scripts" src="https://www-mail.icloud-sandbox.com/mime-message" width=800 height=400></iframe>',
   '/mime-message': '<!doctype html><body><p>...</p><div><img><div>version.asc</div><div>12 bytes</div></div><div><img><div>encrypted.asc</div><div>2 KB</div></div>',

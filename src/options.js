@@ -98,6 +98,6 @@ $('pubform').addEventListener('submit', async (e) => {
   showPublicKeys(res.keys);
 });
 
-if (globalThis.__PREVIEW__) send({ type: 'listPublicKeys' }).then((res) => { if (!res.error) showPublicKeys(res.keys); });
+if (globalThis.__SIGNATURES__) send({ type: 'listPublicKeys' }).then((res) => { if (!res.error) showPublicKeys(res.keys); });
 
 refresh();

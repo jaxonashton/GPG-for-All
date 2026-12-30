@@ -51,7 +51,7 @@ async function getVerificationKeys() {
 
 async function handleDecrypt({ armored, passphrase }) {
   const key = await getDecryptionKey(passphrase);
-  if (!globalThis.__PREVIEW__) return { plaintext: await decryptArmored(armored, key) };
+  if (!globalThis.__SIGNATURES__) return { plaintext: await decryptArmored(armored, key) };
   const { data, signature } = await decryptMessage({ armored }, key, await getVerificationKeys());
   return { plaintext: data, signature };
 }
@@ -69,15 +69,25 @@ async function handleDecryptAny({ data, name = '', passphrase }) {
     if (!block) throw codedError('BAD_MESSAGE', 'Could not find a complete PGP message in that file.');
     input = { armored: block };
   }
-  const res = await decryptMessage(input, key, globalThis.__PREVIEW__ ? await getVerificationKeys() : [], 'binary');
+  const res = await decryptMessage(input, key, globalThis.__SIGNATURES__ ? await getVerificationKeys() : [], 'binary');
   if (looksLikeMime(res.data, name)) {
     const message = await parseMime(res.data);
-    return globalThis.__PREVIEW__ ? { kind: 'mime', message, signature: res.signature } : { kind: 'mime', message };
+    if (!globalThis.__SIGNATURES__) return { kind: 'mime', message };
+    return { kind: 'mime', message, signature: compareSender(res.signature, message.fromAddress) };
   }
   // Decrypting other files is a separate feature.
   if (!globalThis.__PREVIEW__) throw codedError('NOT_MIME', 'That file is not an encrypted email. Choose the encrypted.asc file that came with the email.');
   const fallback = name.replace(/\.(pgp|gpg|asc)$/i, '') || 'decrypted-file';
-  return { kind: 'file', name: res.filename || fallback, data: toBase64(res.data), signature: res.signature };
+  const signature = globalThis.__SIGNATURES__ ? res.signature : undefined;
+  return { kind: 'file', name: res.filename || fallback, data: toBase64(res.data), signature };
+}
+
+// Flags a good signature from a key that isn't for the address in the email's
+// own From line. A key with no address can't be compared.
+function compareSender(signature, from) {
+  if (signature.status !== 'valid' || !from || !signature.emails?.length) return signature;
+  if (signature.emails.includes(from.toLowerCase())) return signature;
+  return { ...signature, mismatch: from };
 }
 
 async function handleSaveKey({ privateKey, passphrase, rememberPassphrase }) {
@@ -214,6 +224,8 @@ const handlers = {
     encrypt: handleEncrypt,
     encryptFile: handleEncryptFile,
     sign: handleSign,
+  }),
+  ...(globalThis.__SIGNATURES__ && {
     listPublicKeys: handleListPublicKeys,
     addPublicKeys: handleAddPublicKeys,
     removePublicKey: handleRemovePublicKey,

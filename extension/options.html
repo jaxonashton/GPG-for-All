@@ -52,9 +52,9 @@
   </form>
   <p id="status"></p>
 
-  <div data-preview="on" hidden>
-  <h1>Recipients' public keys</h1>
-  <p class="hint">To encrypt an email, GPG for Gmail needs the recipient's public key. Keys stay on this computer; nothing is looked up online.</p>
+  <div data-signatures hidden>
+  <h1>Other people's public keys</h1>
+  <p class="hint">Used to check who signed a message you decrypt.<span data-preview="on" hidden> Also needed to encrypt an email to them.</span> Keys stay on this computer; nothing is looked up online.</p>
   <ul id="pubkeys"></ul>
   <form id="pubform">
     <label for="pubkey">Add public key(s)</label>

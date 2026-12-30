@@ -15,5 +15,10 @@ for browser in chromium:chrome firefox:firefox; do
   npm run "$build" && npm run "test:$test"
 done
 
+# Signature checks have their own switch until they are released.
+for browser in chromium:chrome firefox:firefox; do
+  npm run "${browser%:*}:signatures" && SIGNATURES=1 npm run "test:${browser#*:}"
+done
+
 echo
 echo "Automated QA passed. Now do the hand checks in QA.md."

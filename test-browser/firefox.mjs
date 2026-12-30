@@ -11,9 +11,11 @@ import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { CSP, EVIL, HOST_ID, PASS, corsFor, me, pageFor, redirectFor, sealed } from './pages.mjs';
+import { signatureChecks } from './signatures.mjs';
 import { OUTLOOK_HOSTS } from '../src/outlook-hosts.js';
 
 const FIREFOX = process.env.FIREFOX || '/Applications/Firefox.app/Contents/MacOS/firefox';
+const SIGNATURES = process.env.SIGNATURES === '1';
 const offByDefault = ',outlook:false,yahoo:false';
 const ADDON_ID = 'gpg-for-gmail@jaxonashton.github.io';
 const dir = mkdtempSync(join(tmpdir(), 'gpgmail-firefox-'));
@@ -108,9 +110,9 @@ const inFrame = async (path, fn, ...args) => {
 const text = (path = []) => inFrame(path, () => document.body.innerText);
 const has = (path, words) => until(words, async () => (await text(path)).includes(words));
 
-try {
+run: try {
   await cmd('WebDriver:NewSession', { acceptInsecureCerts: true });
-  await cmd('Addon:Install', { path: resolve(`build/firefox`), temporary: true });
+  await cmd('Addon:Install', { path: resolve(SIGNATURES ? 'build/firefox-signatures' : 'build/firefox'), temporary: true });
   const info = await inBrowser((addon) => {
     const p = WebExtensionPolicy.getByID(addon);
     return { host: p.mozExtensionHostname };
@@ -125,6 +127,20 @@ try {
   await has([], 'No key saved');
   await run((key) => { document.getElementById('key').value = key; document.querySelector('#form button').click(); }, me.privateKey);
   check('settings page saves a key', await has([], 'me@example.com'));
+
+  if (SIGNATURES) {
+    await signatureChecks({
+      check, until,
+      addKey: async (key) => {
+        await run((k) => { document.getElementById('pubstatus').textContent = ''; document.getElementById('pubkey').value = k; document.querySelector('#pubform button').click(); }, key);
+        return until('public key', () => run(() => document.getElementById('pubstatus').textContent.startsWith('Added') && document.getElementById('pubform').offsetParent !== null));
+      },
+      visit: async (url) => { await go(url); await until('button', async () => (await button())?.shown); },
+      click, dialog, typePassphrase: type,
+      boxes: () => run(() => [...document.querySelectorAll('[data-gpgmail-decrypted]')].map((b) => `${b.firstChild.textContent} ${b.style.borderLeftColor}`)),
+    });
+    break run;
+  }
 
   const ticked = () => run(() => [...document.querySelectorAll('#services input')].map((b) => `${b.name}:${b.checked}`).join());
   const tick = async (name) => {
