@@ -7,15 +7,15 @@
 <p align="center">
   Browser extension for Chrome, Firefox and Safari that encrypts and signs email in Gmail, and reads PGP email in Gmail, iCloud Mail, Outlook and Yahoo Mail.<br>
   <a href="https://jfmedia.app/gpg-for-gmail/">Website</a> ·
-  <a href="https://github.com/jaxonashton/GPG-for-Gmail/releases/latest">Download for Safari</a> ·
+  <a href="https://github.com/jaxonashton/GPG-for-All/releases/latest">Download for Safari</a> ·
   <a href="https://chromewebstore.google.com/detail/gpg-for-gmail/bjifnfneiohpgcjndhiomgjehfpllfhn">Add to Chrome</a> ·
   <a href="https://addons.mozilla.org/addon/gpg-for-gmail/">Add to Firefox</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 <p align="center">
-  <a href="COPYING.LESSER"><img src="https://img.shields.io/github/license/jaxonashton/GPG-for-Gmail" alt="License"></a>
-  <a href="https://github.com/jaxonashton/GPG-for-Gmail/releases/latest"><img src="https://img.shields.io/github/v/release/jaxonashton/GPG-for-Gmail" alt="Latest release"></a>
+  <a href="COPYING.LESSER"><img src="https://img.shields.io/github/license/jaxonashton/GPG-for-All" alt="License"></a>
+  <a href="https://github.com/jaxonashton/GPG-for-All/releases/latest"><img src="https://img.shields.io/github/v/release/jaxonashton/GPG-for-All" alt="Latest release"></a>
   <a href="https://chromewebstore.google.com/detail/gpg-for-gmail/bjifnfneiohpgcjndhiomgjehfpllfhn"><img src="https://img.shields.io/chrome-web-store/v/bjifnfneiohpgcjndhiomgjehfpllfhn" alt="Chrome Web Store version"></a>
   <a href="https://addons.mozilla.org/addon/gpg-for-gmail/"><img src="https://img.shields.io/amo/v/gpg-for-gmail?label=firefox%20add-on" alt="Firefox Add-ons version"></a>
   <img src="https://img.shields.io/badge/Safari-beta-orange?logo=safari&amp;logoColor=white" alt="Safari: beta">
@@ -78,7 +78,7 @@ Edge, Brave and other Chromium browsers can usually install from the same page, 
 
 ### Safari
 
-Get **GPG-for-All-3.0.0.dmg** from the [latest release](https://github.com/jaxonashton/GPG-for-Gmail/releases/latest). Runs on Apple silicon.
+Get **GPG-for-All-3.0.0.dmg** from the [latest release](https://github.com/jaxonashton/GPG-for-All/releases/latest). Runs on Apple silicon.
 
 1. Open the disk image and drag **GPG for All.app** into your **Applications** folder. (The release also has a zip, if you prefer.) If you have the older **GPGmail.app**, quit it and move it to the Trash; your saved key carries over.
 2. GPG for All isn't signed with an Apple Developer ID, so macOS blocks it the first time. Use either way to allow it:
@@ -232,7 +232,7 @@ The original 2015 code in [legacy/](legacy/) is by Keyvan Fatehi and was publish
 
 ## Report a problem
 
-[Open an issue](https://github.com/jaxonashton/GPG-for-Gmail/issues/new/choose) to report a bug or suggest a feature. Issues are public, so never post a private key, passphrase or decrypted email. For anything private, including security problems, use the [contact page](https://jfmedia.app/contact/). See also the [privacy policy](https://jfmedia.app/privacy/).
+[Open an issue](https://github.com/jaxonashton/GPG-for-All/issues/new/choose) to report a bug or suggest a feature. Issues are public, so never post a private key, passphrase or decrypted email. For anything private, including security problems, use the [contact page](https://jfmedia.app/contact/). See also the [privacy policy](https://jfmedia.app/privacy/).
 
 ## Trademarks
 

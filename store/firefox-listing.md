@@ -60,7 +60,7 @@ Gmail is a trademark of Google LLC. iCloud is a trademark of Apple Inc. Outlook 
 | Experimental | No |
 | Requires payment | No |
 | Category | Privacy & Security |
-| Support website | https://github.com/jaxonashton/GPG-for-Gmail/issues |
+| Support website | https://github.com/jaxonashton/GPG-for-All/issues |
 | Homepage | https://jfmedia.app/gpg-for-gmail/ |
 | License | GNU Lesser General Public License v3.0. The project is "v3.0 or later", so pick that if it's offered. |
 | Privacy policy | Paste the "GPG for All" section of https://jfmedia.app/privacy/ and add the link. |
@@ -77,7 +77,7 @@ The add-on decrypts and checks PGP messages on mail.google.com, and on iCloud Ma
 BUILD: see BUILD-FIREFOX.md in the source package (npm ci, then npm run firefox). The bundled libraries are openpgp 6.3.3 and postal-mime 4.2.1, unmodified from npm.
 
 TO TEST
-Test files: https://github.com/jaxonashton/GPG-for-Gmail/tree/master/store
+Test files: https://github.com/jaxonashton/GPG-for-All/tree/master/store
 1. Click the add-on's toolbar button. Paste all of reviewer-test-key.asc into "Armored private key" and save.
 2. Email the contents of reviewer-test-message.txt to a Gmail account as plain text.
 3. Open that email in Gmail and click Decrypt (bottom right).
