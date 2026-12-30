@@ -19,6 +19,10 @@ export const sealed = await openpgp.encrypt({
     '--B--', ''].join('\r\n') }),
   encryptionKeys: await openpgp.readKey({ armoredKey: me.publicKey }),
 });
+const titled = await openpgp.encrypt({
+  message: await openpgp.createMessage({ text: 'Subject: Plans\n\nMeet at noon' }),
+  encryptionKeys: await openpgp.readKey({ armoredKey: me.publicKey }),
+});
 export const bob = await openpgp.generateKey({ type: 'ecc', curve: 'curve25519Legacy', userIDs: [{ name: 'Bob', email: 'bob@example.com' }], format: 'armored' });
 const email = `<p>Hi there</p><div>${armored.trim().split(/\r?\n/).join('<br>')}</div><p>Regards</p>`;
 const escape = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
@@ -58,6 +62,10 @@ const pages = {
 <div id="one"><div><span email="bob@example.com">Bob</span></div><div><div contenteditable="true" role="textbox">Reply</div></div><div role="button" aria-label="Show trimmed content">...</div></div></div>`,
   // A guess at Outlook.com: the email is in the page itself, beside a list, and
   // single letters are shortcuts unless typed into one of the page's own fields.
+  '/titled': `<!doctype html><body><div>${titled.trim().split(/\r?\n/).join('<br>')}</div>`,
+  // Two replies with a subject: one that says Re:, one whose box is hidden.
+  '/reply-subject': `<!doctype html><body><div role="dialog"><input name="subjectbox" value="Re: Plans"><div><div contenteditable="true" role="textbox">Reply</div></div></div>
+<div role="dialog"><input type="hidden" name="subjectbox" value="Plans"><div><div contenteditable="true" role="textbox">Reply</div></div></div>`,
   '/outlook': `<!doctype html><body><div role="listbox">-----BEGIN PGP MESSAGE----- hQEM</div><div role="document" aria-label="Message body">${email}</div>`,
   // A simple stand-in for Yahoo Mail, not a copy of the real page's layout.
   '/d/folders/1': `<!doctype html><body><div role="main">${email}</div>`,

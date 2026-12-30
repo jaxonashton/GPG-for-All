@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as openpgp from 'openpgp';
 import { unlockKey, decryptArmored, describeKey } from '../src/pgp.js';
-import { extractPGP } from '../src/pgp-blocks.js';
+import { extractPGP, splitSubject } from '../src/pgp-blocks.js';
 
 const PASS = 'correct horse battery staple';
 const { privateKey, publicKey } = await openpgp.generateKey({
@@ -207,4 +207,12 @@ test('looksLikeMime tells MIME from plain files', () => {
   assert.ok(looksLikeMime(enc('Content-Type: text/plain\r\n\r\nhi')));
   assert.ok(!looksLikeMime(Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 16])));
   assert.ok(!looksLikeMime(enc('just some notes'), 'notes.txt.pgp'));
+});
+
+test('a hidden subject is split from the text', () => {
+  assert.deepEqual(splitSubject('Subject: Plans\n\nMeet at noon'), { subject: 'Plans', body: 'Meet at noon' });
+  assert.deepEqual(splitSubject('Subject: Plans\r\n\r\nMeet\r\n\r\nat noon'), { subject: 'Plans', body: 'Meet\r\n\r\nat noon' });
+  for (const text of ['Meet at noon', 'Subject: Plans\nMeet at noon', 'Hi\n\nSubject: Plans\n\n']) {
+    assert.deepEqual(splitSubject(text), { subject: '', body: text });
+  }
 });

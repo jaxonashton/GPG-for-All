@@ -13,7 +13,7 @@ import { api, send } from './browser-api.js';
 import { fromBase64 } from './bytes.js';
 import { watchService } from './services.js';
 import { OUTLOOK_HOSTS } from './outlook-hosts.js';
-import { extractPGP, BEGIN_MARKER, END_MARKER } from './pgp-blocks.js';
+import { extractPGP, splitSubject, BEGIN_MARKER, END_MARKER } from './pgp-blocks.js';
 
 const HOST_ID = 'gpgmail-ui-host';
 const DONE_ATTR = 'data-gpgmail-decrypted';
@@ -237,6 +237,7 @@ const MAX_FILE_BYTES = 25 * 1024 * 1024; // Gmail's attachment limit
 // Chromium caps messages to the background at 64 MB, and base64 adds a third.
 const MAX_CHROMIUM_FILE_BYTES = 45 * 1024 * 1024;
 const HIDDEN_SUBJECT = 'Encrypted message';
+const ALREADY_HIDDEN = /^(?:(?:re|fwd?):\s*)*Encrypted message$/i;
 
 function findSubjectInput(body) {
   return composeRoot(body).querySelector('input[name="subjectbox"]');
@@ -296,8 +297,13 @@ async function protectCompose(body) {
   const text = body.innerText.replace(/\u00a0/g, ' ').trim();
   const subjectInput = globalThis.__PREVIEW__ ? findSubjectInput(body) : null;
   const subject = subjectInput ? subjectInput.value.trim() : '';
-  const hasSubject = Boolean(subject) && subject !== HIDDEN_SUBJECT;
+  const exposed = Boolean(subject) && !ALREADY_HIDDEN.test(subject);
+  // A reply keeps its subject, since changing it can split the thread. Gmail
+  // hides the subject box on most replies.
+  const isReply = exposed && (/^re:/i.test(subject) || subjectInput.getClientRects().length === 0);
+  const hasSubject = exposed && !isReply;
   const warnings = [
+    isReply && 'This is a reply, so its subject is not hidden.',
     hasAttachments(body) && 'Attached files are sent as they are: not encrypted or signed.',
     body.querySelector('img') && 'Pictures in the message will be removed.',
   ].filter(Boolean);
@@ -330,7 +336,13 @@ async function protectCompose(body) {
       await showMessage('Could not write to the message', 'Gmail did not accept the text. Try Gmail\u2019s plain text mode (\u22ee menu in the compose window) and click again.');
       return;
     }
-    if (choice.hideSubject && subjectInput) setSubject(subjectInput, HIDDEN_SUBJECT);
+    if (choice.hideSubject) {
+      setSubject(subjectInput, HIDDEN_SUBJECT);
+      // Gmail may have redrawn the box while we waited for the passphrase.
+      if (!subjectInput.isConnected || subjectInput.value !== HIDDEN_SUBJECT) {
+        await showMessage('The subject is not hidden', 'Gmail did not take the new subject. Change it yourself before you send. The real one is already inside the encrypted message.');
+      }
+    }
   } finally {
     composeFab.disabled = false;
   }
@@ -828,7 +840,14 @@ function resultBox(res) {
   if (!res.error) {
     const pre = document.createElement('pre');
     pre.style.cssText = 'white-space:pre-wrap;word-wrap:break-word;font:inherit;margin:0;';
-    pre.textContent = res.plaintext;
+    const { subject, body } = globalThis.__PREVIEW__ ? splitSubject(res.plaintext) : { body: res.plaintext };
+    if (subject) {
+      const heading = document.createElement('div');
+      heading.style.cssText = 'font:600 16px system-ui,sans-serif;margin-bottom:8px;';
+      heading.textContent = `Subject: ${subject}`;
+      box.appendChild(heading);
+    }
+    pre.textContent = body;
     box.appendChild(pre);
   }
   return box;

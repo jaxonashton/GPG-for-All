@@ -13,6 +13,12 @@ export function extractPGP(text) {
   return blocks.map(cleanBlock);
 }
 
+// "Hide the subject" puts the real one at the top of the encrypted text.
+export function splitSubject(text) {
+  const m = /^Subject: (.*)\r?\n\r?\n/.exec(text);
+  return m ? { subject: m[1].trim(), body: text.slice(m[0].length) } : { subject: '', body: text };
+}
+
 function cleanBlock(block) {
   const lines = block.split('\n').map((line) => line.trim());
   // Armor needs exactly one blank line between the headers and the body.
