@@ -19,6 +19,8 @@
     #opened pre { white-space: pre-wrap; word-wrap: break-word; }
     #current { white-space: pre-wrap; background: rgba(127,127,127,.1); padding: 10px; border-radius: 6px; }
     #pubkeys { padding-left: 18px; } #pubkeys li { margin: 6px 0; } #pubkeys button { margin: 0 0 0 8px; padding: 2px 8px; font-size: 12px; }
+    .warn { color: #a15c00; font-size: 12px; margin: 4px 0 0; }
+    @media (prefers-color-scheme: dark) { .warn { color: #fdd663; } }
     .ok { color: #1e8e3e; } .error { color: #c5221f; }
     #update { background: rgba(26,115,232,.12); padding: 10px 12px; border-radius: 6px; margin-bottom: 14px; }
     #update a { font-weight: 600; }
@@ -74,6 +76,7 @@
     <input id="newpassagain" type="password" required autocomplete="new-password">
     <p class="hint">It protects your key. Nobody can reset it if you forget it.</p>
     <label class="inline"><input id="newremember" type="checkbox"> Save the passphrase in this browser</label>
+    <p class="warn">A saved passphrase is stored <strong>unencrypted</strong> in this browser. Anyone who can get into your computer account could use your key. Leave this unticked to be asked instead.</p>
     <button type="submit">Create my key</button>
   </form>
   <p id="createstatus"></p>
@@ -102,6 +105,7 @@
     <p class="hint">Optional. Leave blank to be asked when you decrypt.</p>
 
     <label class="inline"><input id="remember" type="checkbox"> Save the passphrase in this browser</label>
+    <p class="warn">A saved passphrase is stored <strong>unencrypted</strong> in this browser. Anyone who can get into your computer account could use your key. Leave this unticked to be asked instead.</p>
     <p class="hint">If you don't save it, GPG for Gmail asks once and keeps it in memory until Safari unloads the extension.</p>
 
     <button type="submit">Save key</button>
