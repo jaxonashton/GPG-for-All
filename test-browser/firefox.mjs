@@ -4,6 +4,7 @@
 // internet.
 //   npm run firefox && npm run test:firefox
 //   npm run firefox:compose && COMPOSE=1 npm run test:firefox
+//   npm run firefox:preview && PREVIEW=1 npm run test:firefox   (creating and backing up a key)
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
@@ -12,13 +13,16 @@ import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import * as openpgp from 'openpgp';
+import { keyFlow } from './keys.mjs';
 import { CSP, EVIL, HOST_ID, PASS, bob, corsFor, me, pageFor, redirectFor, sealed } from './pages.mjs';
 import { OUTLOOK_HOSTS } from '../src/outlook-hosts.js';
 
-const COMPOSE = process.env.COMPOSE === '1';
+const PREVIEW = process.env.PREVIEW === '1';
+// Previews have the compose button too.
+const COMPOSE = PREVIEW || process.env.COMPOSE === '1';
 const FIREFOX = process.env.FIREFOX || '/Applications/Firefox.app/Contents/MacOS/firefox';
 const offByDefault = ',outlook:false,yahoo:false';
-const ADDON_ID = process.env.COMPOSE === '1' || process.env.PREVIEW === '1'
+const ADDON_ID = COMPOSE
   ? 'gpg-for-gmail-test@jaxonashton.github.io' : 'gpg-for-gmail@jaxonashton.github.io';
 const dir = mkdtempSync(join(tmpdir(), 'gpgmail-firefox-'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -114,7 +118,7 @@ const has = (path, words) => until(words, async () => (await text(path)).include
 
 try {
   await cmd('WebDriver:NewSession', { acceptInsecureCerts: true });
-  await cmd('Addon:Install', { path: resolve(`build/firefox${COMPOSE ? '-compose' : ''}`), temporary: true });
+  await cmd('Addon:Install', { path: resolve(`build/firefox${PREVIEW ? '-preview' : COMPOSE ? '-compose' : ''}`), temporary: true });
   const info = await inBrowser((addon) => {
     const p = WebExtensionPolicy.getByID(addon);
     return { host: p.mozExtensionHostname };
@@ -126,6 +130,14 @@ try {
   check('installs with access to Gmail only', (await sites()) === 'mail.google.com', await sites());
 
   await go(`moz-extension://${info.host}/options.html`);
+  if (process.env.PREVIEW === '1') {
+    const element = async (selector) => Object.values((await cmd('WebDriver:FindElement', { using: 'css selector', value: selector })).value)[0];
+    await keyFlow({
+      run,
+      answer: (accept) => until('confirm box', async () => { await cmd(accept ? 'WebDriver:AcceptAlert' : 'WebDriver:DismissAlert'); return true; }),
+      setFile: async (selector, path) => cmd('WebDriver:ElementSendKeys', { id: await element(selector), text: path }),
+    }, { downloads, until, check });
+  } else {
   await has([], 'No key saved');
   await run((key) => { document.getElementById('key').value = key; document.querySelector('#form button').click(); }, me.privateKey);
   check('settings page saves a key', await has([], 'me@example.com'));
@@ -326,6 +338,7 @@ try {
   await go('https://www.icloud.com/mail/plain');
   await sleep(500);
   check('nothing runs on iCloud any more', (await button()) === null);
+  }
 } catch (err) { failed++; console.log('FAIL', err.message); }
 clearTimeout(timeout);
 await Promise.race([cmd('Marionette:Quit', { flags: ['eForceQuit'] }).catch(() => {}), sleep(3000)]);

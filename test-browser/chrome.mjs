@@ -2,17 +2,21 @@
 // mock www.icloud.com, mail.google.com, Outlook and mail.yahoo.com. The real pages may be laid out differently.
 //   npm run chromium && npm run test:chrome
 //   npm run chromium:compose && COMPOSE=1 npm run test:chrome
+//   npm run chromium:preview && PREVIEW=1 npm run test:chrome   (creating and backing up a key)
 import { spawn } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import * as openpgp from 'openpgp';
+import { keyFlow } from './keys.mjs';
 import { CSP, EVIL, HOST_ID, PASS, bob, corsFor, me, pageFor, redirectFor, sealed } from './pages.mjs';
 
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
-const COMPOSE = process.env.COMPOSE === '1';
-const BUILD = `build/chromium${COMPOSE ? '-compose' : ''}`;
+const PREVIEW = process.env.PREVIEW === '1';
+// Previews have the compose button too.
+const COMPOSE = PREVIEW || process.env.COMPOSE === '1';
+const BUILD = `build/chromium${PREVIEW ? '-preview' : COMPOSE ? '-compose' : ''}`;
 const offByDefault = ',outlook:false,yahoo:false';
 
 const profile = mkdtempSync(join(tmpdir(), 'gpgmail-'));
@@ -100,6 +104,26 @@ async function each(page, fn, ...args) {
   }
   return out;
 }
+async function testKeys(options) {
+  const downloads = join(profile, 'downloads');
+  mkdirSync(downloads);
+  await cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
+  let dialogs = 0;
+  listeners.push((m) => { if (m.method === 'Page.javascriptDialogOpening') dialogs++; });
+  await keyFlow({
+    run: (fn, ...args) => options.evaluate(`(${fn})(...${JSON.stringify(args)})`),
+    answer: async (accept) => {
+      await until('confirm box', async () => dialogs > 0);
+      dialogs--;
+      await cdp('Page.handleJavaScriptDialog', { accept }, options.sessionId);
+    },
+    setFile: async (selector, path) => {
+      const { root } = await cdp('DOM.getDocument', {}, options.sessionId);
+      const { nodeId } = await cdp('DOM.querySelector', { nodeId: root.nodeId, selector }, options.sessionId);
+      await cdp('DOM.setFileInputFiles', { nodeId, files: [path] }, options.sessionId);
+    },
+  }, { downloads, until, check });
+}
 const buttons = async (page) => (await each(page, function () { return !this.querySelector('.fab.decrypt').hidden; }));
 // The closed shadow roots holding the button under each draft.
 async function drafts(page) {
@@ -130,6 +154,8 @@ try {
   writeFileSync(join(copy, 'manifest.json'), JSON.stringify(manifest));
   const { id: ext } = await cdp('Extensions.loadUnpacked', { path: copy });
   const options = await open(`chrome-extension://${ext}/options.html`);
+  if (PREVIEW) await testKeys(options);
+  else {
   await until('settings', () => options.evaluate("document.getElementById('current').textContent.includes('No key saved')"));
   await options.evaluate(`document.getElementById('key').value=${JSON.stringify(me.privateKey)};document.querySelector('#form button').click()`);
   check('settings page saves a key', await until('save', () => options.evaluate("document.getElementById('current').textContent.includes('me@example.com')")));
@@ -380,6 +406,7 @@ try {
     await until(name, () => page.evaluate("document.querySelectorAll('#services input').length > 0"));
     const { data } = await cdp('Page.captureScreenshot', { format: 'png' }, page.sessionId);
     writeFileSync(join(process.env.SHOTS, `${name}.png`), data, 'base64');
+  }
   }
 } catch (err) { failed++; console.log('FAIL', err.message); }
 clearTimeout(timeout);

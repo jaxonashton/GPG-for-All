@@ -96,7 +96,7 @@ async function handleDecryptAny({ data, name = '', passphrase }) {
   return { kind: 'file', name: res.filename || fallback, data: toBase64(res.data), signature: res.signature };
 }
 
-async function handleSaveKey({ privateKey, passphrase, rememberPassphrase }) {
+async function handleSaveKey({ privateKey, passphrase, rememberPassphrase, replace }) {
   const key = await openpgp.readPrivateKey({ armoredKey: privateKey });
   if (passphrase) await unlockKey(privateKey, passphrase); // throws if it's wrong
   if (globalThis.__PREVIEW__) {
@@ -104,7 +104,11 @@ async function handleSaveKey({ privateKey, passphrase, rememberPassphrase }) {
     if (unbackedKey && unbackedKey !== key.getFingerprint()) {
       throw codedError('NOT_BACKED_UP', 'The key you created here has no backup yet, and this would erase it. Back it up, or remove it first.');
     }
-    if (!unbackedKey) await api.storage.local.remove('revocationCertificate');
+    const saved = (await getSettings()).privateKey;
+    if (saved && (await openpgp.readPrivateKey({ armoredKey: saved })).getFingerprint() !== key.getFingerprint()) {
+      if (!replace) throw codedError('REPLACE_KEY', 'A different key is already saved here.');
+      await api.storage.local.remove('revocationCertificate'); // it belonged to the old key
+    }
   }
   await forgetUnlockedKey();
   await api.storage.local.set({ privateKey: key.armor() });
@@ -142,6 +146,17 @@ async function handleCreateKey({ name, email, passphrase, rememberPassphrase }) 
 async function handleBackedUp() {
   await api.storage.local.remove('unbackedKey');
   return handleGetKeyInfo();
+}
+
+// The two files that move a key to GnuPG or another app. The key stays locked
+// by its passphrase, which is asked for so a forgotten one shows up now.
+async function handleExportKey({ passphrase }) {
+  const { privateKey, revocationCertificate } = await api.storage.local.get(['privateKey', 'revocationCertificate']);
+  if (!privateKey) throw codedError('NO_KEY', 'No private key has been added yet.');
+  const key = await unlockKey(privateKey, passphrase);
+  // An imported key came without a certificate, so make one.
+  const certificate = revocationCertificate || (await openpgp.revokeKey({ key, format: 'armored' })).publicKey;
+  return { fingerprint: key.getFingerprint().toUpperCase(), privateKey, revocationCertificate: certificate };
 }
 
 async function handleRemoveKey() {
@@ -342,6 +357,7 @@ const handlers = {
     findKey: handleFindKey,
     createKey: handleCreateKey,
     backedUp: handleBackedUp,
+    exportKey: handleExportKey,
     getSync: handleGetSync,
     setSync: handleSetSync,
     exportBackup: handleExportBackup,

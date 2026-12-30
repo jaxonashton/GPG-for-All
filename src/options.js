@@ -34,18 +34,25 @@ async function refresh() {
 $('form').addEventListener('submit', async (e) => {
   e.preventDefault();
   showStatus('Checking key…');
-  const res = await send({
+  const request = {
     type: 'saveKey',
     privateKey: $('key').value.trim(),
     passphrase: $('passphrase').value,
     rememberPassphrase: $('remember').checked,
-  });
+  };
+  let res = await send(request);
+  if (globalThis.__PREVIEW__ && res.error?.code === 'REPLACE_KEY') {
+    if (!window.confirm('Replace the key saved here? Without a backup of the old key, mail encrypted to it can never be opened. Choose Cancel to back it up first.')) {
+      showStatus('Not saved. Your old key is still here.');
+      return;
+    }
+    res = await send({ ...request, replace: true });
+  }
   if (res.error) {
     showStatus(`Not saved: ${res.error.message}`, true);
     return;
   }
-  $('key').value = '';
-  $('passphrase').value = '';
+  $('form').reset();
   showStatus('Key saved.');
   showKey(res);
 });
@@ -58,6 +65,46 @@ function showKeyExtras(res) {
   $('copypublic').hidden = !res.key;
   $('copyhint').hidden = !res.key;
   $('unbacked').hidden = !res.unbacked;
+  $('keyfileform').hidden = !res.key;
+  // Files fetched for an earlier key mustn't stay on offer.
+  if (shownKey !== (res.key?.fingerprint || '')) {
+    $('keyfiles').replaceChildren();
+    $('keyfilestatus').textContent = '';
+  }
+  shownKey = res.key?.fingerprint || '';
+}
+
+let shownKey = '';
+
+function setUpKeyFiles() {
+  const say = (text, isError) => { $('keyfilestatus').textContent = text; $('keyfilestatus').className = isError ? 'error' : 'ok'; };
+  const link = (text, name, contents) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([contents], { type: 'application/pgp-keys' }));
+    a.download = name;
+    a.textContent = text;
+    a.style.display = 'block';
+    return a;
+  };
+  $('keyfileform').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('keyfiles').replaceChildren();
+    say('Checking your passphrase\u2026');
+    const res = await send({ type: 'exportKey', passphrase: $('keyfilepass').value });
+    if (res.error) return say(res.error.message, true);
+    e.target.reset();
+    const id = res.fingerprint.slice(-16);
+    const keyLink = link('Save my key file', `gpg-key-${id}.asc`, res.privateKey);
+    keyLink.addEventListener('click', () => { $('havebackup').hidden = false; });
+    $('keyfiles').append(keyLink, link('Save my revocation certificate', `gpg-revoke-${id}.asc`, res.revocationCertificate));
+    say('Save both files, and keep the certificate somewhere else than the key.');
+  });
+  $('keyfile').addEventListener('change', async () => {
+    const file = $('keyfile').files[0];
+    if (!file) return;
+    if (file.size > 1024 * 1024) return showStatus('That file is too big to be a key.', true);
+    $('key').value = await file.text();
+  });
 }
 
 function setUpCreate() {
@@ -82,9 +129,8 @@ function setUpCreate() {
     }
   });
   $('gobackup').addEventListener('click', () => {
-    $('backupkey').checked = true;
-    $('backupform').scrollIntoView();
-    $('backuppassword').focus();
+    $('keyfileform').scrollIntoView();
+    $('keyfilepass').focus();
   });
   // Only the person can tell that the file really arrived.
   $('havebackup').addEventListener('click', async () => {
@@ -96,8 +142,9 @@ function setUpCreate() {
 }
 
 $('remove').addEventListener('click', async () => {
-  if (globalThis.__PREVIEW__ && !$('unbacked').hidden
-    && !window.confirm('This key has no backup. Removing it erases the only copy, and mail encrypted to it can never be opened. Remove it?')) return;
+  if (globalThis.__PREVIEW__ && !window.confirm($('unbacked').hidden
+    ? 'Remove the saved key? Without a backup, mail encrypted to it can never be opened. Choose Cancel to back it up first.'
+    : 'This key has no backup. Removing it erases the only copy, and mail encrypted to it can never be opened. Remove it?')) return;
   const res = await send({ type: 'removeKey' });
   if (res.error) showStatus(res.error.message, true);
   else { showStatus('Key removed.'); showKey(res); }
@@ -156,6 +203,7 @@ if (globalThis.__PREVIEW__) {
     findKey($('findemail').value.trim());
   });
   setUpCreate();
+  setUpKeyFiles();
   setUpBackup();
 }
 
@@ -200,6 +248,7 @@ function setUpBackup() {
     e.preventDefault();
     const file = $('restorefile').files[0];
     if (file.size > 2 * 1024 * 1024) return say('That file is too big to be a backup.', true);
+    if ($('replacekey').checked && !window.confirm('Replace the key saved here with the one in this backup? Without a backup of the old key, mail encrypted to it can never be opened.')) return;
     say('Opening the backup\u2026');
     const res = await send({ type: 'restoreBackup', data: await file.text(), password: $('restorepassword').value, replaceKey: $('replacekey').checked });
     if (res.error) {
