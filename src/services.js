@@ -6,7 +6,9 @@
 // itself would make Chrome turn the extension off for everyone who has it,
 // until they accept.
 //
-// Safari lists every site up front and asks about each one itself.
+// Safari lists every site up front and grants each one separately, so ticking a
+// service asks there too. It stays ticked if Safari says no: access can still
+// be allowed from Safari's toolbar.
 import { api } from './browser-api.js';
 import { OUTLOOK_COM_HOSTS, MICROSOFT365_HOSTS } from './outlook-hosts.js';
 
@@ -44,10 +46,20 @@ export async function listServices() {
   })));
 }
 
-/** Asks for site access. Must run directly in a click, or browsers refuse. */
+/**
+ * Asks for site access. Must run directly in a click, or browsers refuse.
+ * Answers 'yes', 'no' (leave the service off), or in Safari 'later' (turn it on,
+ * but access still has to be allowed).
+ */
 export function requestAccess(id) {
   const service = SERVICES.find((s) => s.id === id);
-  return needsAccess(service) ? api.permissions.request({ origins: service.origins }) : Promise.resolve(true);
+  if (service.builtIn) return Promise.resolve('yes');
+  const refused = globalThis.__STORE__ ? 'no' : 'later';
+  const answer = (allowed) => (allowed ? 'yes' : refused);
+  const ask = api.permissions.request({ origins: service.origins });
+  // Safari's answer to a site the install already lists is untested, so an
+  // error there must not stop the service being turned on.
+  return globalThis.__STORE__ ? ask.then(answer) : ask.then(answer, () => refused);
 }
 
 export async function setService(id, on) {

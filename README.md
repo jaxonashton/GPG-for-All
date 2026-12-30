@@ -114,7 +114,7 @@ If you have Xcode, `npm run safari:xcode` builds the same thing the official way
 
 1. Safari doesn't load unsigned extensions by default. In Safari, open **Settings → Advanced** and turn on **Show features for web developers**.
 2. Open **Settings → Developer** and turn on **Allow unsigned extensions**. Safari turns this off every time it quits, so repeat this step after each restart.
-3. In **Settings → Extensions**, tick **GPGmail**, then allow it on each email site you use, such as `mail.google.com` or `www.icloud.com`.
+3. In **Settings → Extensions**, tick **GPGmail**, then allow it on each email site you use, such as `mail.google.com` or `www.icloud.com`. Ticking a service under **Email services** asks for its sites; choose **Always Allow**.
 
 If GPGmail doesn't appear in the list, open GPGmail.app once (from Applications if you downloaded it, or `~/Applications` if you built it), then look again.
 

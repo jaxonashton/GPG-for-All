@@ -3,10 +3,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 let stored = {};
+let permit = async () => true;
 globalThis.browser = {
+  permissions: { request: (wanted) => permit(wanted) },
   storage: { local: { get: async () => structuredClone(stored), set: async (o) => Object.assign(stored, structuredClone(o)) } },
 };
-const { listServices, setService } = await import('../src/services.js');
+const { listServices, requestAccess, setService } = await import('../src/services.js');
 const on = async () => Object.fromEntries((await listServices()).map((s) => [s.id, s.on]));
 
 test('someone who had Outlook on still has Microsoft 365', async () => {
@@ -21,4 +23,15 @@ test('for everyone else the two are separate, and off', async () => {
   assert.equal((await on()).microsoft365, false);
   await setService('outlook', true);
   assert.equal((await on()).microsoft365, false);
+});
+
+test('in Safari, ticking a service asks for its sites but never blocks it', async () => {
+  const asked = [];
+  permit = async ({ origins }) => { asked.push(...origins); return true; };
+  assert.equal(await requestAccess('yahoo'), 'yes');
+  assert.deepEqual(asked, ['https://mail.yahoo.com/*']);
+  permit = async () => false;
+  assert.equal(await requestAccess('yahoo'), 'later');
+  permit = async () => { throw new Error('not an optional permission'); };
+  assert.equal(await requestAccess('yahoo'), 'later');
 });
