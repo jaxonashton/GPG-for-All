@@ -16,6 +16,7 @@
     .hint { color: #666; font-size: 12px; margin: 4px 0 0; }
     code { background: rgba(127,127,127,.15); padding: 1px 4px; border-radius: 3px; }
     button { font: 600 13px -apple-system, system-ui, sans-serif; padding: 7px 14px; margin-top: 14px; }
+    #opened pre { white-space: pre-wrap; word-wrap: break-word; }
     #current { white-space: pre-wrap; background: rgba(127,127,127,.1); padding: 10px; border-radius: 6px; }
     #pubkeys { padding-left: 18px; } #pubkeys li { margin: 6px 0; } #pubkeys button { margin: 0 0 0 8px; padding: 2px 8px; font-size: 12px; }
     .ok { color: #1e8e3e; } .error { color: #c5221f; }
@@ -31,6 +32,20 @@
   <div id="services"></div>
   <p id="services-status"></p>
   <p class="hint">No Decrypt button? Safari also has to allow each site. Open your email, click the padlock in Safari's toolbar, choose <strong>Always Allow on This Website</strong>, then reload the tab.</p>
+
+  <div data-preview="on" hidden>
+  <h2>Open an encrypted file</h2>
+  <form id="openform">
+    <p class="hint">The Decrypt button appears when an email has something to open. If it doesn't, download the attachment and choose it here.</p>
+    <label for="openfile">Encrypted file (.pgp, .gpg or .asc)</label>
+    <input id="openfile" type="file" required>
+    <label for="openpass">Passphrase</label>
+    <input id="openpass" type="password" autocomplete="off">
+    <button type="submit">Open</button>
+  </form>
+  <p id="openstatus"></p>
+  <div id="opened"></div>
+  </div>
 
   <h2>Your key</h2>
   <div id="current">Loading…</div>

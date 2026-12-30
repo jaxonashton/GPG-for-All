@@ -13,6 +13,27 @@ export function extractPGP(text) {
   return blocks.map(cleanBlock);
 }
 
+export const SIGNED_BEGIN = '-----BEGIN PGP SIGNED MESSAGE-----';
+export const SIGNED_END = '-----END PGP SIGNATURE-----';
+
+// Messages that are signed but not encrypted. The text is what was signed, so
+// its lines are left alone; only the signature under it is cleaned up.
+export function extractSigned(text) {
+  const normalized = text.replace(/\u00a0/g, ' ').replace(/\r\n?/g, '\n');
+  const blocks = normalized.match(/-----BEGIN PGP SIGNED MESSAGE-----[\s\S]*?-----END PGP SIGNATURE-----/g) || [];
+  return blocks.map((block) => {
+    const at = block.lastIndexOf('-----BEGIN PGP SIGNATURE-----');
+    if (at === -1) return block;
+    const lines = block.slice(0, at).replace(/\n$/, '').split('\n');
+    const out = [lines[0].trim()];
+    let i = 1;
+    while (i < lines.length && /^\s*Hash: /.test(lines[i])) out.push(lines[i++].trim());
+    if (i < lines.length && lines[i].trim() === '') i++;
+    out.push('', ...lines.slice(i));
+    return `${out.join('\n')}\n${cleanBlock(block.slice(at))}`;
+  });
+}
+
 function cleanBlock(block) {
   const lines = block.split('\n').map((line) => line.trim());
   // Armor needs exactly one blank line between the headers and the body.

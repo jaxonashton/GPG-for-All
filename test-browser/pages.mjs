@@ -21,6 +21,11 @@ export const sealed = await openpgp.encrypt({
 });
 export const bob = await openpgp.generateKey({ type: 'ecc', curve: 'curve25519Legacy', userIDs: [{ name: 'Bob', email: 'bob@example.com' }], format: 'armored' });
 const email = `<p>Hi there</p><div>${armored.trim().split(/\r?\n/).join('<br>')}</div><p>Regards</p>`;
+const clearsigned = await openpgp.sign({
+  message: await openpgp.createCleartextMessage({ text: 'Signed words\nOn two lines' }),
+  signingKeys: await openpgp.readPrivateKey({ armoredKey: bob.privateKey }),
+});
+const inHtml = (s) => `<p>Hi there</p><div>${s.trim().split(/\r?\n/).join('<br>')}</div><p>Regards</p>`;
 const escape = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 const pages = {
   // Page -> same-site frame -> srcdoc frame that holds the email.
@@ -48,6 +53,10 @@ const pages = {
   '/real-mime-app': '<!doctype html><body>List<iframe sandbox="allow-same-origin allow-scripts" src="https://www-mail.icloud-sandbox.com/mime-message" width=800 height=400></iframe>',
   '/mime-message': '<!doctype html><body><p>...</p><div><img><div>version.asc</div><div>12 bytes</div></div><div><img><div>encrypted.asc</div><div>2 KB</div></div>',
   '/plain': '<!doctype html><body>Just a normal email',
+  '/signed': `<!doctype html><body>${inHtml(clearsigned)}`,
+  '/signed-changed': `<!doctype html><body>${inHtml(clearsigned.replace('Signed words', 'Other words'))}`,
+  '/signed-frame': '<!doctype html><body><iframe src="https://www-mail.icloud-sandbox.com/signed" width=800 height=600></iframe>',
+  '/pgp-file': '<!doctype html><body>Mail<div><span>report.pdf.pgp</span></div>',
   // Stand-ins for Gmail's compose windows, not copies of its real layout. The To
   // field is as far above the message box as Gmail's is. Beside two drafts is an inbox row, whose address must not become a recipient.
   '/compose': `<!doctype html><body><div role="main"><span email="stranger@example.com">Stranger</span></div>

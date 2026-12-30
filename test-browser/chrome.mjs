@@ -124,6 +124,72 @@ async function testKeys(options) {
     },
   }, { downloads, until, check });
 }
+// Test builds show the button only when there is something to open.
+async function testSmartButton(options) {
+  const send = (message) => options.evaluate(`chrome.runtime.sendMessage(${JSON.stringify(message)})`);
+  const shows = async (page) => (await buttons(page)).includes(true);
+  const settle = () => new Promise((r) => setTimeout(r, 2000));
+  const text = (page) => page.evaluate('document.body.innerText');
+  await send({ type: 'removeKey' });
+  await send({ type: 'saveKey', privateKey: me.privateKey });
+  await send({ type: 'addPublicKeys', armored: bob.publicKey });
+
+  const plain = await open('https://mail.google.com/plain', mock);
+  await settle();
+  check('no button on an ordinary email', !(await shows(plain)));
+
+  const gmail = await open('https://mail.google.com/direct', mock);
+  check('button on an encrypted email', await until('smart button', () => shows(gmail)));
+  await click(gmail, 'Decrypt');
+  await until('smart passphrase', async () => (await dialog(gmail)).includes('Passphrase needed'));
+  await type(gmail, PASS); await click(gmail, 'Unlock');
+  await until('smart text', async () => (await text(gmail)).includes('Secret one'));
+  check('button goes once it is all decrypted', await until('gone', async () => !(await shows(gmail))));
+
+  for (const [path, words, name] of [['signed', 'Signed by Bob', 'a signed-only email is checked'], ['signed-changed', 'signature is invalid', 'a changed one is called out']]) {
+    const page = await open(`https://mail.google.com/${path}`, mock);
+    await until(`${path} button`, () => shows(page));
+    const label = (await each(page, function () { return this.querySelector('.fab.decrypt').textContent; }))[0];
+    check('its button says Check signature', label.includes('Check signature'), label);
+    await click(page, 'Check signature');
+    const read = await until(path, async () => { const s = await text(page); return s.includes(words) && s; });
+    check(name, read.includes('On two lines') && read.includes('Regards') && !read.includes('BEGIN PGP'), read);
+  }
+
+  for (const path of ['mime', 'mime-links', 'pgp-file']) {
+    const page = await open(`https://mail.google.com/${path}`, mock);
+    check(`button for an attachment (${path})`, await until(path, () => shows(page)));
+    if (path !== 'pgp-file') continue;
+    await click(page, 'Decrypt');
+    check('says to download a .pgp file', await until('pgp steps', async () => (await dialog(page)).includes('download it, then choose')));
+  }
+
+  await cdp('Runtime.evaluate', { expression: "document.querySelector('#services input[name=icloud]').click()", userGesture: true }, options.sessionId);
+  await until('icloud on', () => options.evaluate("document.getElementById('services-status').textContent.includes('iCloud Mail is on')"));
+  const framed = await open('https://www.icloud.com/mail/real', mock);
+  check('iCloud: button for an email in a frame', await until('framed', () => shows(framed)));
+  const signedFrame = await open('https://www.icloud.com/mail/signed-frame', mock);
+  await until('signed frame button', () => shows(signedFrame));
+  await click(signedFrame, 'Check signature');
+  check('iCloud: checks a signed email in a frame', await until('signed in frame', async () => {
+    for (const sessionId of signedFrame.frames) {
+      const r = await cdp('Runtime.evaluate', { expression: 'document.body.innerText', returnByValue: true }, sessionId);
+      if (r.result.value.includes('Signed by Bob')) return true;
+    }
+    return false;
+  }));
+  const quiet = await open('https://www.icloud.com/mail/plain', mock);
+  await settle();
+  check('iCloud: no button on an ordinary email', !(await shows(quiet)));
+
+  const file = join(profile, 'from-settings.asc');
+  writeFileSync(file, sealed);
+  const { root } = await cdp('DOM.getDocument', {}, options.sessionId);
+  const { nodeId } = await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: '#openfile' }, options.sessionId);
+  await cdp('DOM.setFileInputFiles', { nodeId, files: [file] }, options.sessionId);
+  await options.evaluate(`document.getElementById('openpass').value=${JSON.stringify(PASS)};document.querySelector('#openform button').click()`);
+  check('settings open a chosen file', await until('opened', () => options.evaluate("document.getElementById('opened').textContent.includes('Sealed text')")));
+}
 const buttons = async (page) => (await each(page, function () { return !this.querySelector('.fab.decrypt').hidden; }));
 // The closed shadow roots holding the button under each draft.
 async function drafts(page) {
@@ -154,7 +220,10 @@ try {
   writeFileSync(join(copy, 'manifest.json'), JSON.stringify(manifest));
   const { id: ext } = await cdp('Extensions.loadUnpacked', { path: copy });
   const options = await open(`chrome-extension://${ext}/options.html`);
-  if (PREVIEW) await testKeys(options);
+  if (PREVIEW) {
+    await testKeys(options);
+    await testSmartButton(options);
+  }
   else {
   await until('settings', () => options.evaluate("document.getElementById('current').textContent.includes('No key saved')"));
   await options.evaluate(`document.getElementById('key').value=${JSON.stringify(me.privateKey)};document.querySelector('#form button').click()`);

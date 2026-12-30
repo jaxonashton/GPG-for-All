@@ -13,7 +13,8 @@ import { api, send } from './browser-api.js';
 import { fromBase64 } from './bytes.js';
 import { watchService } from './services.js';
 import { OUTLOOK_HOSTS } from './outlook-hosts.js';
-import { extractPGP, BEGIN_MARKER, END_MARKER } from './pgp-blocks.js';
+import { extractPGP, extractSigned, BEGIN_MARKER, END_MARKER, SIGNED_BEGIN, SIGNED_END } from './pgp-blocks.js';
+import { signatureNote, htmlToText } from './message-text.js';
 
 const HOST_ID = 'gpgmail-ui-host';
 const DONE_ATTR = 'data-gpgmail-decrypted';
@@ -86,7 +87,7 @@ function mount() {
 // The sites rebuild large parts of the page; put the button back if it is removed.
 let isOn = false; // people choose their email services in settings
 if (IS_GMAIL) {
-  watchService('gmail', (on) => { isOn = on; fab.hidden = !on; });
+  watchService('gmail', (on) => { isOn = on; showButton(); });
   mount();
   new MutationObserver(mount).observe(document.body, { childList: true });
 } else if (IS_TOP) {
@@ -95,10 +96,55 @@ if (IS_GMAIL) {
   // mail.yahoo.com is only mail.
   const update = () => {
     mount();
-    fab.hidden = !isOn || !(IS_YAHOO || /^\/([a-z]{2}-[a-z]{2}\/)?mail(\/|$)/.test(location.pathname));
+    showButton();
   };
   watchService(IS_YAHOO ? 'yahoo' : IS_OUTLOOK ? 'outlook' : 'icloud', (on) => { isOn = on; update(); });
   setInterval(update, 1000);
+}
+
+// In test builds the button appears only when there is something to open.
+// Released builds show it whenever the service is on.
+let inFrame = null; // what an iCloud email frame last said it has
+
+function showButton() {
+  if (!IS_TOP) return;
+  const here = IS_GMAIL || IS_YAHOO || /^\/([a-z]{2}-[a-z]{2}\/)?mail(\/|$)/.test(location.pathname);
+  let found = null;
+  if (globalThis.__PREVIEW__) {
+    if (isOn && here) found = whatIsHere() === 'signed' && inFrame !== 'locked' ? (inFrame || 'signed') : whatIsHere() || inFrame;
+    fab.textContent = found === 'signed' ? '\u2713 Check signature' : '\ud83d\udd13 Decrypt';
+    fab.hidden = !found;
+  } else {
+    fab.hidden = !(isOn && here);
+  }
+}
+
+// 'locked' for something to decrypt, 'signed' for only a signature to check.
+function whatIsHere() {
+  const visible = (el) => el.getClientRects().length > 0;
+  if (findEncryptedElements().some(visible) || showsFileAttachment()) return 'locked';
+  return findSignedElements().some(visible) ? 'signed' : null;
+}
+
+// An attachment we can open, by the name the page shows for it.
+function showsFileAttachment() {
+  if (!/encrypted\.asc|\.(pgp|gpg)/i.test(document.body.textContent)) return false;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!/^\s*(encrypted\.asc|[^\\/\n]{1,200}\.(pgp|gpg))\s*$/i.test(node.data)) continue;
+    const el = node.parentElement;
+    if (!el.closest(`#${HOST_ID}, script, style, [contenteditable="true"]`) && el.getClientRects().length > 0) return true;
+  }
+  return false;
+}
+
+if (globalThis.__PREVIEW__ && IS_TOP) {
+  setInterval(async () => {
+    if (document.hidden) return;
+    // Only iCloud keeps emails in frames.
+    inFrame = isOn && location.hostname === 'www.icloud.com' ? (await send({ type: 'framesHave' })).found : null;
+    showButton();
+  }, 800);
 }
 
 // ---- Writing: encrypt and sign the message being composed ----
@@ -449,14 +495,22 @@ function askComposeOptions(detected, hasSubject, warnings) {
 
 // The smallest elements that each contain a whole PGP message.
 function findEncryptedElements() {
+  return findBlockElements(BEGIN_MARKER, END_MARKER);
+}
+
+function findSignedElements() {
+  return globalThis.__PREVIEW__ ? findBlockElements(SIGNED_BEGIN, SIGNED_END) : [];
+}
+
+function findBlockElements(beginMarker, endMarker) {
   // Quick exit: most pages and frames have no PGP text at all.
-  if (!document.body.textContent.includes(BEGIN_MARKER)) return [];
+  if (!document.body.textContent.includes(beginMarker)) return [];
   const all = document.body.querySelectorAll('div, pre, td, blockquote, span, p');
   const hits = [];
   for (const el of all) {
     if (el.closest(`#${HOST_ID}, [${DONE_ATTR}], [contenteditable="true"]`)) continue;
     const text = el.textContent;
-    if (!text.includes(BEGIN_MARKER) || !text.includes(END_MARKER)) continue;
+    if (!text.includes(beginMarker) || !text.includes(endMarker)) continue;
     // iCloud folds quoted text away. It has no line breaks to read until it's shown.
     if (!IS_GMAIL && el.getClientRects().length === 0) continue;
     hits.push(el);
@@ -473,7 +527,13 @@ async function decryptPage() {
   const seeMore = IS_GMAIL ? '' : IS_OUTLOOK || IS_YAHOO ? ' If part of the email is folded away, open it first.'
     : ' If part of the email is folded away, click See More first.';
   const state = { showsMime: !IS_GMAIL && showsMimeAttachment() };
-  if (elements.length === 0 && attachments.length === 0 && !inFrames && !state.showsMime) {
+  const signed = findSignedElements();
+  if (elements.length === 0 && signed.length === 0 && attachments.length === 0 && !inFrames && !state.showsMime) {
+    if (globalThis.__PREVIEW__ && showsFileAttachment()) {
+      if (await confirm('One more step', 'Click the attached file in the email to download it, then choose the downloaded file here.',
+        'Choose file\u2026')) await decryptFileFlow(state);
+      return;
+    }
     const choose = await confirm('Nothing to decrypt',
       `No PGP message found on this page.${seeMore} If the email came with an attachment called encrypted.asc${globalThis.__PREVIEW__ ? ' or a .pgp file' : ''}, download it and choose it here.`,
       'Choose file\u2026');
@@ -484,6 +544,9 @@ async function decryptPage() {
     const results = await decryptBlocks(extractPGP(el.innerText), state);
     if (!results) return;
     render(el, results);
+  }
+  for (const el of signed) {
+    if (el.isConnected) renderSigned(el, await checkSigned(extractSigned(el.innerText)));
   }
   if (inFrames && !(await decryptFrames(state))) return;
   for (const attachment of attachments) {
@@ -515,6 +578,12 @@ async function decryptBlocks(blocks, state) {
   return results;
 }
 
+async function checkSigned(blocks) {
+  const results = [];
+  for (const armored of blocks) results.push(await send({ type: 'verify', armored }));
+  return results;
+}
+
 // ---- Emails in frames (iCloud) ----
 //
 // The main page asks, every frame that has PGP messages answers through the
@@ -522,6 +591,7 @@ async function decryptBlocks(blocks, state) {
 // carry all of it, so the web page can't see or fake any of it.
 const frameQueue = []; // main page: answers not decrypted yet
 let frameElements = []; // frame: the elements its last answer was about
+let frameSigned = [];
 
 async function decryptFrames(state) {
   // The first frame's answer can arrive just after we hear that there is one,
@@ -529,14 +599,16 @@ async function decryptFrames(state) {
   await new Promise((resolve) => setTimeout(resolve, 200));
   for (let next = frameQueue.shift(); next; next = frameQueue.shift()) {
     if (next.mime) state.showsMime = true;
-    if (next.messages.length === 0) continue;
+    if (next.messages.length === 0 && !next.signed?.length) continue;
     const results = [];
     for (const blocks of next.messages) {
       const res = await decryptBlocks(blocks, state);
       if (!res) return false;
       results.push(res);
     }
-    await send({ type: 'frameResults', frameId: next.frameId, results });
+    const signed = [];
+    for (const blocks of next.signed || []) signed.push(await checkSigned(blocks));
+    await send({ type: 'frameResults', frameId: next.frameId, results, ...(signed.length && { signed }) });
   }
   return true;
 }
@@ -549,12 +621,19 @@ if (!IS_GMAIL) {
     } else if (message.type === 'findMessages') {
       frameElements = findEncryptedElements();
       const mime = showsMimeAttachment();
-      if (frameElements.length === 0 && !mime) return; // stay silent, so another frame's answer counts
-      send({ type: 'frameMessages', messages: frameElements.map((el) => extractPGP(el.innerText)), mime });
+      frameSigned = findSignedElements();
+      if (frameElements.length === 0 && frameSigned.length === 0 && !mime) return; // stay silent, so another frame's answer counts
+      const signed = frameSigned.map((el) => extractSigned(el.innerText));
+      send({ type: 'frameMessages', messages: frameElements.map((el) => extractPGP(el.innerText)), mime, ...(signed.length && { signed }) });
       sendResponse(true);
     } else if (message.type === 'showResults') {
       frameElements.forEach((el, i) => { if (el.isConnected && message.results[i]) render(el, message.results[i]); });
       frameElements = [];
+      frameSigned.forEach((el, i) => { if (el.isConnected && message.signed?.[i]) renderSigned(el, message.signed[i]); });
+      frameSigned = [];
+    } else if (globalThis.__PREVIEW__ && message.type === 'haveMessages') {
+      const found = whatIsHere();
+      if (found) sendResponse(found);
     }
   });
 }
@@ -688,20 +767,6 @@ function saveBytes(name, base64) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-function signatureNote(sig) {
-  if (!sig) return '';
-  if (sig.status === 'valid') return ` Signed by ${sig.signer || 'a key you have saved'}.`;
-  if (sig.status === 'unknown') return ' Signed, but the sender\u2019s public key is not in your settings, so it could not be checked.';
-  if (sig.status === 'invalid') return ' WARNING: the signature is invalid.';
-  return '';
-}
-
-function htmlToText(html) {
-  const doc = new DOMParser().parseFromString(html, 'text/html'); // inert: nothing runs or loads
-  doc.querySelectorAll('script, style').forEach((n) => n.remove());
-  return doc.body.textContent.replace(/\n{3,}/g, '\n\n').trim();
-}
-
 function showDecryptedMessage({ message, signature }) {
   return openDialog((dialog, close) => {
     dialog.classList.add('wide');
@@ -767,23 +832,27 @@ function askForFile() {
 
 // Swaps each PGP block for its result, leaving the rest of the email (greeting,
 // signature, quoted text) where it was.
-function render(el, results) {
-  const ranges = findBlockRanges(el);
+function renderSigned(el, results) {
+  render(el, results, signedBox, SIGNED_BEGIN, SIGNED_END);
+}
+
+function render(el, results, box = resultBox, beginMarker = BEGIN_MARKER, endMarker = END_MARKER) {
+  const ranges = findBlockRanges(el, beginMarker, endMarker);
   if (ranges.length !== results.length) {
     // Couldn't line the blocks up with the page text; show all results instead.
-    el.replaceChildren(...results.map(resultBox));
+    el.replaceChildren(...results.map(box));
     return;
   }
   for (let i = ranges.length - 1; i >= 0; i--) {
     ranges[i].deleteContents();
-    ranges[i].insertNode(resultBox(results[i]));
+    ranges[i].insertNode(box(results[i]));
   }
 }
 
 // DOM ranges covering "-----BEGIN PGP MESSAGE-----" through
 // "-----END PGP MESSAGE-----", even when Gmail splits a block across many
 // text nodes and elements.
-function findBlockRanges(el) {
+function findBlockRanges(el, beginMarker, endMarker) {
   const nodes = [];
   let text = '';
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -799,11 +868,11 @@ function findBlockRanges(el) {
   const ranges = [];
   let from = 0;
   for (;;) {
-    const begin = text.indexOf(BEGIN_MARKER, from);
+    const begin = text.indexOf(beginMarker, from);
     if (begin === -1) break;
-    const end = text.indexOf(END_MARKER, begin);
+    const end = text.indexOf(endMarker, begin);
     if (end === -1) break;
-    from = end + END_MARKER.length;
+    from = end + endMarker.length;
     const range = document.createRange();
     range.setStart(...locate(begin));
     // locate() on the last character, then step past it, so the end stays in
@@ -824,6 +893,28 @@ function resultBox(res) {
   const label = document.createElement('div');
   label.style.cssText = 'font:600 12px system-ui,sans-serif;margin-bottom:6px;color:' + (res.error ? '#c5221f' : '#1e8e3e');
   label.textContent = res.error ? `Could not decrypt: ${res.error.message}` : `Decrypted with GPG for Gmail${res.signature ? `.${signatureNote(res.signature)}` : ''}`;
+  box.appendChild(label);
+  if (!res.error) {
+    const pre = document.createElement('pre');
+    pre.style.cssText = 'white-space:pre-wrap;word-wrap:break-word;font:inherit;margin:0;';
+    pre.textContent = res.plaintext;
+    box.appendChild(pre);
+  }
+  return box;
+}
+
+// Signed text is shown in place of the block. Only a good signature is green.
+function signedBox(res) {
+  const status = res.signature?.status;
+  const color = status === 'valid' ? '#1e8e3e' : status === 'unknown' ? '#8a6100' : '#c5221f';
+  const box = document.createElement('div');
+  box.setAttribute(DONE_ATTR, '');
+  box.style.cssText = `border-left:3px solid ${color};padding:4px 0 4px 12px;margin:4px 0;`;
+  const label = document.createElement('div');
+  label.style.cssText = `font:600 12px system-ui,sans-serif;margin-bottom:6px;color:${color}`;
+  label.textContent = res.error ? `Could not check the signature: ${res.error.message}`
+    : status === 'none' ? 'No signature could be read here.'
+      : `${signatureNote(res.signature).trim()} Only the text in this box is covered.${status === 'invalid' ? ' The email may have been changed, or reformatted on the way.' : ''}`;
   box.appendChild(label);
   if (!res.error) {
     const pre = document.createElement('pre');
