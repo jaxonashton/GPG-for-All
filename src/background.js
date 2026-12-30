@@ -97,8 +97,8 @@ async function handleDecryptAny({ data, name = '', passphrase }) {
     if (!globalThis.__SIGNATURES__) return { kind: 'mime', message };
     return { kind: 'mime', message, signature: compareSender(res.signature, message.fromAddress) };
   }
-  // Decrypting other files is a separate feature.
-  if (!globalThis.__PREVIEW__) throw codedError('NOT_MIME', 'That file is not an encrypted email. Choose the encrypted.asc file that came with the email.');
+  // Other files are opened only where files can be encrypted.
+  if (!globalThis.__COMPOSE__) throw codedError('NOT_MIME', 'That file is not an encrypted email. Choose the encrypted.asc file that came with the email.');
   const fallback = name.replace(/\.(pgp|gpg|asc)$/i, '') || 'decrypted-file';
   const signature = globalThis.__SIGNATURES__ ? res.signature : undefined;
   return { kind: 'file', name: res.filename || fallback, data: toBase64(res.data), signature };
@@ -377,6 +377,7 @@ const handlers = {
   frameResults: handleFrameResults,
   ...(globalThis.__COMPOSE__ && {
     encrypt: handleEncrypt,
+    encryptFile: handleEncryptFile,
     sign: handleSign,
   }),
   ...((globalThis.__COMPOSE__ || globalThis.__SIGNATURES__) && {
@@ -387,7 +388,6 @@ const handlers = {
   ...(globalThis.__PREVIEW__ && {
     verify: handleVerify,
     framesHave: handleFramesHave,
-    encryptFile: handleEncryptFile,
     findKey: handleFindKey,
     createKey: handleCreateKey,
     backedUp: handleBackedUp,

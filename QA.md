@@ -38,4 +38,6 @@ When signature checks are released, or to try them first in a `GPGMAIL_SIGNATURE
 
 In a test build (`GPGMAIL_PREVIEW=1`), until launch: an ordinary email has no button; an encrypted one has **Decrypt**; a signed-only one has **Check signature**; an encrypted attachment brings the button up; and **Open an encrypted file** in the settings works.
 
+10. Only if file encryption is in this release: in Gmail, choose **Encrypt files and sign** with several files, allow the downloads if asked, attach the `.pgp` files and send. Download one, click **Decrypt**, then **Choose file…**, and check it opens unchanged.
+
 Also try any feature that is new in this release on the real site.

@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { randomBytes } from 'node:crypto';
 import * as openpgp from 'openpgp';
 import { keyFlow } from './keys.mjs';
 import { CSP, EVIL, HOST_ID, PASS, bob, corsFor, me, pageFor, redirectFor, sealed } from './pages.mjs';
@@ -521,7 +522,7 @@ run: try {
       return [...this.querySelectorAll('.dialog option')].map((o) => o.value).join()
         + [...this.querySelectorAll('.dialog label.inline, .dialog input[type=file]')].filter((el) => el.offsetParent).length;
     }))[0];
-    check('no file or subject choices yet', choices === 'encrypt-sign,encrypt,sign0', choices);
+    check('offers files, and no subject choice yet', choices === 'encrypt-sign,encrypt,sign,files-sign,files0', choices);
     await click(composing, 'Cancel');
     await pressDraft(composing, 0);
     await until('first dialog', async () => (await dialog(composing)).includes('Recipients'));
@@ -552,6 +553,66 @@ run: try {
     await until('reply dialog', async () => (await dialog(reply)).includes('Recipients'));
     check('a reply ignores the addresses in the thread', (await to(reply)) === 'bob@example.com', await to(reply));
     await click(reply, 'Cancel');
+
+    // Encrypts files from the first draft. A path with no file behind it can't be read.
+    const sources = join(profile, 'sources');
+    mkdirSync(sources);
+    const source = (name, bytes) => { writeFileSync(join(sources, name), bytes); return join(sources, name); };
+    const notes = source('notes.txt', 'File secret');
+    const big = [source('big1.bin', randomBytes(13 << 20)), source('big2.bin', randomBytes(13 << 20))];
+    const encrypt = async (files) => {
+      await pressDraft(composing, 0);
+      await until('file dialog', async () => (await dialog(composing)).includes('Recipients'));
+      await each(composing, function () { const s = this.querySelector('.dialog select'); s.value = 'files-sign'; s.dispatchEvent(new Event('change')); });
+      const [root] = await roots(composing);
+      const { nodeId } = await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: '.dialog input[type=file]' }, root.sessionId);
+      await cdp('DOM.setFileInputFiles', { files, nodeId }, root.sessionId);
+      await click(composing, 'Apply');
+      const said = await until('files result', async () => {
+        const t = await dialog(composing);
+        if (t.includes('Passphrase needed')) { await type(composing, PASS); await click(composing, 'Unlock'); return false; }
+        return /Files encrypted|Not all files|Could not/.test(t) && t;
+      });
+      await click(composing, 'OK');
+      return said;
+    };
+    const before = await draft(composing, 'one');
+    const done = await encrypt([notes]);
+    const pgp = join(downloads, 'notes.txt.pgp');
+    await until('encrypted download', async () => readdirSync(downloads).includes('notes.txt.pgp') && readFileSync(pgp).length > 0);
+    const file = await openpgp.decrypt({
+      message: await openpgp.readMessage({ binaryMessage: readFileSync(pgp) }),
+      decryptionKeys: await openpgp.readPrivateKey({ armoredKey: bob.privateKey }),
+      verificationKeys: await openpgp.readKey({ armoredKey: me.publicKey }),
+      expectSigned: true,
+    });
+    check('encrypts a file the recipient can open, signed', file.data === 'File secret' && done.includes('notes.txt.pgp'), done);
+    check('and leaves the draft alone', (await draft(composing, 'one')) === before);
+    const partway = await encrypt([notes, join(sources, 'gone.txt')]);
+    check('a failure partway names what was and was not saved', partway.includes('Saved to your Downloads folder: notes.txt.pgp') && partway.includes('Not encrypted: gone.txt'), partway);
+    const heavy = await encrypt(big);
+    check('warns when the files together pass 25 MB', heavy.includes('Together they are over 25 MB'), heavy);
+
+    // The saved file opens again through Decrypt and Choose file.
+    // A page with no draft in it, so Decrypt finds nothing and offers to choose a file.
+    const reading = await open('https://mail.google.com/reply', mock);
+    await until('reading button', async () => (await buttons(reading)).includes(true));
+    await click(reading, 'Decrypt');
+    await until('nothing to decrypt', async () => (await dialog(reading)).includes('Nothing to decrypt'));
+    await click(reading, 'Choose file');
+    const chooser = await until('file box', async () => {
+      const [root] = await roots(reading);
+      return (await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: '.dialog input[type=file]' }, root.sessionId)).nodeId;
+    });
+    await cdp('DOM.setFileInputFiles', { files: [pgp], nodeId: chooser }, reading.sessionId);
+    await each(reading, function () { this.querySelector('.dialog .primary').click(); });
+    await until('opened file', async () => {
+      const t = await dialog(reading);
+      if (t.includes('Passphrase needed')) { await type(reading, PASS); await click(reading, 'Unlock'); return false; }
+      return t.includes('File decrypted');
+    });
+    const back = await until('decrypted download', async () => readdirSync(downloads).includes('notes.txt') && readFileSync(join(downloads, 'notes.txt'), 'utf8'));
+    check('opens the encrypted file again', back === 'File secret', back);
   }
 
   await tick('gmail');
