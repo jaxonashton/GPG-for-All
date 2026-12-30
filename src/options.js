@@ -1,5 +1,5 @@
 import { api, send } from './browser-api.js';
-import { requestConsent } from './consent.js';
+import { askBeforeSearch, requestConsent } from './consent.js';
 import { fromBase64, toBase64 } from './bytes.js';
 import { htmlToText } from './message-text.js';
 import { describeSignature } from './signature-text.js';
@@ -229,9 +229,9 @@ if (globalThis.__PREVIEW__) {
     e.preventDefault();
     const email = $('findemail').value.trim();
     // Nothing may come before this: Firefox only asks straight after a click.
-    requestConsent().then((allowed) => {
-      if (allowed) return findKey(email);
-      $('findstatus').textContent = 'Not searched: Firefox wasn\'t allowed to send the address.';
+    requestConsent().then(async (allowed) => {
+      if (allowed && await askBeforeSearch()) return findKey(email);
+      $('findstatus').textContent = 'Not searched, so the address wasn\'t sent.';
       $('findstatus').className = 'error';
     });
   });

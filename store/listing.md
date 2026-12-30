@@ -119,7 +119,7 @@ To find a correspondent's public key in their domain's Web Key Directory. The do
 - [x] **Website content:** PGP blocks, drafts and encrypted.asc attachments read from the email page
 - [ ] Leave the other types unticked.
 
-Read the three statements about selling, transferring and using data before you tick them. Data isn't sold, and leaves the computer only when the user searches for a key, publishes theirs or turns on sync.
+Read the three statements about selling, transferring and using data before you tick them. Data isn't sold, and leaves the computer only when the user searches for a key, publishes theirs or turns on sync. The extension asks before the first search from its settings, and every time before publishing or searching from Gmail.
 
 **Privacy policy URL:** https://jfmedia.app/privacy/
 

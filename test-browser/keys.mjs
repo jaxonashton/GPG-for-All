@@ -63,6 +63,13 @@ export async function keyFlow(page, { downloads, until, check }) {
     check('the background refuses to send without permission', refused === 'NO_CONSENT', refused);
     await page.run(() => { document.getElementById('publishstatus').textContent = ''; });
   }
+  if (!page.consent) {
+    // Cancel only: searching for real would leave this computer.
+    await fill({ findemail: 'friend@example.com' });
+    await click('#findform button');
+    await page.answer(false);
+    check('asks before the first search, and cancelling sends nothing', await says('findstatus', 'Not searched'));
+  }
   // Cancel only: a test must never publish to the real server.
   await (page.press || click)('#publish');
   await page.consent?.(true);
