@@ -4,9 +4,9 @@ Copy each block into the matching field of the developer dashboard. Field names 
 
 ## Package
 
-Upload `build/GPG-for-Gmail-chromium-3.0.0.zip` (made by `npm run chromium`). The name and summary come from the package:
+Upload `build/GPG-for-All-chromium-3.0.0.zip` (made by `npm run chromium`). The name and summary come from the package:
 
-- **Name:** GPG for Gmail™
+- **Name:** GPG for All
 - **Summary:** Encrypt and sign in Gmail™. Read PGP email in Gmail, iCloud Mail, Outlook and Yahoo Mail. Your key stays on your computer.
 
 ## Store listing

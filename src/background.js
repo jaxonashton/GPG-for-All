@@ -270,7 +270,7 @@ async function pullSynced() {
   try {
     if (await sync.pull()) await registerScripts();
   } catch (err) {
-    console.warn('GPG for Gmail could not read synced settings:', err.message);
+    console.warn('GPG for All could not read synced settings:', err.message);
   }
 }
 

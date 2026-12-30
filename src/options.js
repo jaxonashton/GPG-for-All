@@ -270,7 +270,7 @@ function setUpBackup() {
     if (res.error) return say(res.error.message, true);
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([res.data], { type: 'application/pgp-encrypted' }));
-    link.download = `gpg-for-gmail-backup-${new Date().toISOString().slice(0, 10)}.asc`;
+    link.download = `gpg-for-all-backup-${new Date().toISOString().slice(0, 10)}.asc`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     if ($('backupkey').checked) $('havebackup').hidden = false;

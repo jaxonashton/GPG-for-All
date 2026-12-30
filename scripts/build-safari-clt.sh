@@ -1,14 +1,14 @@
 #!/bin/sh
-# Builds GPGmail.app with only the Xcode Command Line Tools (no Xcode).
+# Builds GPG for All.app with only the Xcode Command Line Tools (no Xcode).
 # It compiles the two small Swift programs, assembles the app and extension
 # bundles by hand, and signs them ad-hoc (no Apple account needed).
 #
-#   sh scripts/build-safari-clt.sh            build into build/GPGmail.app
+#   sh scripts/build-safari-clt.sh            build into "build/GPG for All.app"
 #   sh scripts/build-safari-clt.sh --install  also copy to ~/Applications and register it
-#   sh scripts/build-safari-clt.sh --zip      also make build/GPGmail-<version>.zip for a release
-#   sh scripts/build-safari-clt.sh --dmg      also make build/GPGmail-<version>.dmg, the styled installer
+#   sh scripts/build-safari-clt.sh --zip      also make build/GPG-for-All-<version>.zip for a release
+#   sh scripts/build-safari-clt.sh --dmg      also make build/GPG-for-All-<version>.dmg, the styled installer
 #
-# Set GPGMAIL_PREVIEW=1 for a test copy, "GPGmail test", which sits beside the
+# Set GPGMAIL_PREVIEW=1 for a test copy, "GPG for All test", which sits beside the
 # installed app and has its own saved key.
 set -e
 
@@ -28,10 +28,10 @@ SDK=$(xcrun --show-sdk-path)
 OUT=build
 # Test builds get their own name and bundle ID, so they sit beside the released
 # app and never share its saved key.
-NAME=GPGmail
+NAME="GPG for All"
 ID=local.gpgmail
 if [ "$GPGMAIL_PREVIEW" = "1" ] || [ "$GPGMAIL_COMPOSE" = "1" ] || [ "$GPGMAIL_SIGNATURES" = "1" ]; then
-  NAME="GPGmail test"
+  NAME="GPG for All test"
   ID=local.gpgmail.test
 fi
 APP="$OUT/$NAME.app"
@@ -82,12 +82,12 @@ rm "$OUT/main.swift"
 
 # The web extension itself: manifest, scripts, options page, icons.
 rsync -a --exclude '*.LEGAL.txt' extension/ "$APPEX/Contents/Resources/"
-if [ "$NAME" != GPGmail ]; then
+if [ "$NAME" != "GPG for All" ]; then
   # So the two can be told apart in Finder and in Safari's settings.
   for plist in "$APP/Contents/Info.plist" "$APPEX/Contents/Info.plist"; do
     plutil -replace CFBundleDisplayName -string "$NAME" "$plist"
   done
-  sed -i '' 's/"name": "[^"]*"/"name": "GPGmail test"/' "$APPEX/Contents/Resources/manifest.json"
+  sed -i '' 's/"name": "[^"]*"/"name": "GPG for All test"/' "$APPEX/Contents/Resources/manifest.json"
 fi
 # App icon from the extension's PNGs.
 ICONSET="$OUT/AppIcon.iconset"
@@ -110,14 +110,14 @@ codesign --verify --deep --strict "$APP"
 echo "Built $APP"
 
 if [ "$1" = "--zip" ]; then
-  ZIP="$OUT/GPGmail-$VERSION.zip"
+  ZIP="$OUT/GPG-for-All-$VERSION.zip"
   rm -f "$ZIP"
   ditto -c -k --keepParent "$APP" "$ZIP"
   echo "Packaged $ZIP"
 fi
 
 if [ "$1" = "--dmg" ]; then
-  bash scripts/make-dmg.sh "$APP" "$OUT/GPGmail-$VERSION.dmg"
+  bash scripts/make-dmg.sh "$APP" "$OUT/GPG-for-All-$VERSION.dmg"
 fi
 
 if [ "$1" = "--install" ]; then

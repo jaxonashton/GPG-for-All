@@ -68,7 +68,7 @@ jobs:
           cd site
           git add gpg-for-gmail/changelog.html
           if git diff --cached --quiet; then echo "No changes"; exit 0; fi
-          git commit -m "Update GPG for Gmail changelog"
+          git commit -m "Update GPG for All changelog"
           for try in 1 2 3; do
             git push && exit 0
             git pull --rebase

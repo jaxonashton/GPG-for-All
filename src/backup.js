@@ -21,7 +21,7 @@ export async function readBackup(armoredMessage, password) {
   try {
     message = await openpgp.readMessage({ armoredMessage });
   } catch {
-    throw codedError('BAD_BACKUP', 'That is not a GPG for Gmail backup file.');
+    throw codedError('BAD_BACKUP', 'That is not a GPG for All backup file.');
   }
   let text;
   try {
@@ -39,7 +39,7 @@ export async function readBackup(armoredMessage, password) {
     const revocationCertificate = privateKey && typeof data.revocationCertificate === 'string' ? data.revocationCertificate : undefined;
     return { services, publicKeys, privateKey, revocationCertificate };
   } catch {
-    throw codedError('BAD_BACKUP', 'That is not a GPG for Gmail backup file.');
+    throw codedError('BAD_BACKUP', 'That is not a GPG for All backup file.');
   }
 }
 

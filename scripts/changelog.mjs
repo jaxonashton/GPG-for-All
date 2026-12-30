@@ -122,12 +122,12 @@ export function renderPage({ sections }) {
     const list = items.length ? `<ul class="items">\n${items.join('\n')}\n</ul>` : '<p class="none">No user-facing changes were noted for this build.</p>';
     return `<li class="entry"><div class="meta">${meta.join('')}</div>${list}</li>`;
   });
-  const title = 'Changelog — GPG for Gmail';
-  const description = 'What’s new in GPG for Gmail, the browser extension that decrypts PGP email: new features, improvements and fixed bugs, version by version.';
+  const title = 'Changelog — GPG for All';
+  const description = 'What’s new in GPG for All, the browser extension that decrypts PGP email: new features, improvements and fixed bugs, version by version.';
   const dates = shown.map((section) => section.date).filter(Boolean).sort();
   const org = { '@type': 'Organization', name: 'JFMedia', url: `${SITE}/` };
   const schema = JSON.stringify({
-    '@context': 'https://schema.org', '@type': 'Article', headline: 'GPG for Gmail changelog', description,
+    '@context': 'https://schema.org', '@type': 'Article', headline: 'GPG for All changelog', description,
     url: `${SITE}/gpg-for-gmail/changelog`, image: `${SITE}/img/og-gpg.png`,
     datePublished: dates[0], dateModified: dates.at(-1), author: org, publisher: org,
   });
@@ -151,12 +151,12 @@ export function renderPage({ sections }) {
 <meta property="og:image" content="${SITE}/img/og-gpg.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="GPG for Gmail, a browser extension that decrypts PGP email">
+<meta property="og:image:alt" content="GPG for All, a browser extension that decrypts PGP email">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${title}">
 <meta name="twitter:description" content="${description}">
 <meta name="twitter:image" content="${SITE}/img/og-gpg.png">
-<meta name="twitter:image:alt" content="GPG for Gmail, a browser extension that decrypts PGP email">
+<meta name="twitter:image:alt" content="GPG for All, a browser extension that decrypts PGP email">
 <meta name="theme-color" content="#0c0b11">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap">
 <style>
@@ -206,19 +206,19 @@ export function renderPage({ sections }) {
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <nav class="nav" aria-label="Main"><div class="wrap">
-  <a class="brand" href="./"><img src="img/icon.png" alt="">GPG for Gmail</a>
+  <a class="brand" href="./"><img src="img/icon.png" alt="">GPG for All</a>
   <a class="back" href="./#roadmap">Back to Roadmap</a>
 </div></nav>
 <header class="top"><div class="wrap">
   <span class="eyebrow">Changelog</span>
   <h1>What’s new.</h1>
-  <p class="lede">Every version of GPG for Gmail, newest first, with what’s new, what’s better and what we’ve fixed.</p>
+  <p class="lede">Every version of GPG for All, newest first, with what’s new, what’s better and what we’ve fixed.</p>
 </div></header>
 <main class="wrap" id="main">
 <ol>
 ${entries.join('\n')}
 </ol>
-<p class="foot">GPG for Gmail is an independent project and isn’t affiliated with or endorsed by Google. Gmail is a trademark of Google LLC.</p>
+<p class="foot">GPG for All is an independent project and isn’t affiliated with or endorsed by Google. Gmail is a trademark of Google LLC.</p>
 </main>
 <footer>
 <span>© 2026 <a href="https://jaxonfox.media">JFMedia</a></span>

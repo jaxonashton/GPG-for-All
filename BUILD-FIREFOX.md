@@ -1,6 +1,6 @@
 # Building the Firefox package
 
-These steps recreate the Firefox add-on, GPG for Gmail™, from this source code.
+These steps recreate the Firefox add-on, GPG for All, from this source code.
 
 ## What you need
 
@@ -19,7 +19,7 @@ npm run firefox
 
 `npm ci` installs the exact versions in `package-lock.json` from the npm registry.
 
-The result is in `build/firefox/`. The same files are zipped as `build/GPG-for-Gmail-firefox-<version>.zip`. Compare the files, not the zip itself, because a zip also stores file times.
+The result is in `build/firefox/`. The same files are zipped as `build/GPG-for-All-firefox-<version>.zip`. Compare the files, not the zip itself, because a zip also stores file times.
 
 ## What the build does
 

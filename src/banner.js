@@ -11,7 +11,7 @@ if (el) {
     link.href = res.url;
     link.target = '_blank';
     link.rel = 'noopener';
-    link.textContent = `GPG for Gmail ${res.version} is available. Download it`;
+    link.textContent = `GPG for All ${res.version} is available. Download it`;
     el.append(link);
     el.hidden = false;
   }).catch(() => {});

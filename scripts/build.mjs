@@ -72,11 +72,10 @@ async function buildForStore() {
   manifest.permissions.push('scripting');
   // Finding a key: some domains only answer once the user allows their site.
   manifest.optional_host_permissions.push('https://*/*');
-  // Google allows "for Gmail" with the trademark sign, but not names built from its marks.
-  manifest.name = 'GPG for Gmail\u2122';
+  manifest.name = 'GPG for All';
   manifest.description = 'Encrypt and sign in Gmail\u2122. Read PGP email in Gmail, iCloud Mail, Outlook and Yahoo Mail. Your key stays on your computer.';
   delete manifest.host_permissions; // only used by Safari's update check
-  manifest.action = { default_title: 'GPG for Gmail settings' }; // toolbar button, opens settings
+  manifest.action = { default_title: 'GPG for All settings' }; // toolbar button, opens settings
   writeFileSync(`${STORE_DIR}/manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`);
 
   // The pages are written for Safari on a Mac. Swap the parts that differ.
@@ -96,7 +95,7 @@ async function buildForStore() {
 
   await esbuild.build(options);
 
-  const zip = `GPG-for-Gmail-${browser}-${manifest.version}.zip`;
+  const zip = `GPG-for-All-${browser}-${manifest.version}.zip`;
   rmSync(`build/${zip}`, { force: true });
   execFileSync('zip', ['-rqX', `../${zip}`, '.', '-x', '*.DS_Store'], { cwd: STORE_DIR });
   console.log(`Built ${STORE_DIR} and build/${zip}`);

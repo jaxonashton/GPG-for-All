@@ -6,8 +6,8 @@ Copy each block into the matching field on addons.mozilla.org. Field names may d
 
 | What | File | Made by |
 |---|---|---|
-| Add-on | `build/GPG-for-Gmail-firefox-3.0.0.zip` | `npm run firefox` |
-| Source code | `build/GPG-for-Gmail-firefox-source.zip` | `npm run firefox:source` |
+| Add-on | `build/GPG-for-All-firefox-3.0.0.zip` | `npm run firefox` |
+| Source code | `build/GPG-for-All-firefox-source.zip` | `npm run firefox:source` |
 
 - **Where to distribute:** On this site
 - **Compatibility:** Firefox (desktop) only. Leave Firefox for Android unticked.
@@ -15,7 +15,7 @@ Copy each block into the matching field on addons.mozilla.org. Field names may d
 
 ## Listing
 
-**Name:** GPG for Gmail™ (filled in from the package)
+**Name:** GPG for All (filled in from the package)
 
 **Summary**
 
@@ -63,7 +63,7 @@ Gmail is a trademark of Google LLC. iCloud is a trademark of Apple Inc. Outlook 
 | Support website | https://github.com/jaxonashton/GPG-for-Gmail/issues |
 | Homepage | https://jfmedia.app/gpg-for-gmail/ |
 | License | GNU Lesser General Public License v3.0. The project is "v3.0 or later", so pick that if it's offered. |
-| Privacy policy | Paste the "GPG for Gmail" section of https://jfmedia.app/privacy/ and add the link. |
+| Privacy policy | Paste the "GPG for All" section of https://jfmedia.app/privacy/ and add the link. |
 
 A support email is optional and would be public.
 

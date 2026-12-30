@@ -316,7 +316,7 @@ run: try {
   await type(mail, PASS); await click(mail, 'Unlock');
   const inner = "document.querySelector('iframe').contentDocument.querySelector('iframe').contentDocument.body.innerText";
   const text = await until('plaintext', async () => { const t = await mail.evaluate(inner); return t.includes('Secret one') && t; });
-  check('decrypts in place and keeps the rest', text.includes('Hi there') && text.includes('Regards') && text.includes('Decrypted with GPG for Gmail'), text);
+  check('decrypts in place and keeps the rest', text.includes('Hi there') && text.includes('Regards') && text.includes('Decrypted with GPG for All'), text);
   check('HTML in a message stays text', text.includes('<script>'), text);
   check('the button goes once nothing is left to decrypt', await until('gone', async () => !(await buttons(mail)).includes(true)));
   const stored = await options.evaluate("chrome.storage.local.get().then(Object.keys)");

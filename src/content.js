@@ -353,8 +353,8 @@ async function showProtectError(error) {
   }
   if (error.code === 'MISSING_KEYS' || error.code === 'NO_KEY') {
     const detail = error.code === 'NO_KEY'
-      ? 'Add your private key in GPG for Gmail settings first.'
-      : `${error.message}. Add their public keys in GPG for Gmail settings.`;
+      ? 'Add your private key in GPG for All settings first.'
+      : `${error.message}. Add their public keys in GPG for All settings.`;
     if (await confirm('Cannot continue', detail, 'Open settings')) await send({ type: 'openOptions' });
   } else {
     await showMessage('Could not protect the message', error.message);
@@ -639,7 +639,7 @@ async function decryptBlocks(blocks, state) {
     const res = await requestWithPassphrase(state, (passphrase) => ({ type: 'decrypt', armored, passphrase }));
     if (res === null) return null;
     if (res.error && res.error.code === 'NO_KEY') {
-      if (await confirm('No key yet', 'Add your private key in GPG for Gmail settings first.', 'Open settings')) {
+      if (await confirm('No key yet', 'Add your private key in GPG for All settings first.', 'Open settings')) {
         await send({ type: 'openOptions' });
       }
       return null;
@@ -802,7 +802,7 @@ async function decryptAttachment(attachment, state) {
     data = await readBase64(await res.blob()); // Firefox won't let us read res.arrayBuffer()
   } catch (err) {
     const choose = await confirm('Could not fetch the attachment',
-      `GPG for Gmail could not download ${attachment.name} from Gmail by itself (${err.message}). Download it yourself and choose the file instead.`,
+      `GPG for All could not download ${attachment.name} from Gmail by itself (${err.message}). Download it yourself and choose the file instead.`,
       'Choose file\u2026');
     if (choose) await decryptFileFlow(state);
     return true;
@@ -826,7 +826,7 @@ async function decryptData(data, name, state) {
   if (res === null) return false;
   if (res.error) {
     if (res.error.code === 'NO_KEY') {
-      if (await confirm('No key yet', 'Add your private key in GPG for Gmail settings first.', 'Open settings')) {
+      if (await confirm('No key yet', 'Add your private key in GPG for All settings first.', 'Open settings')) {
         await send({ type: 'openOptions' });
       }
     } else {
@@ -1001,7 +1001,7 @@ function resultBox(res) {
   const label = document.createElement('div');
   label.style.cssText = `font:600 12px system-ui,sans-serif;margin-bottom:6px;color:${color}`;
   label.textContent = res.error ? `Could not decrypt: ${res.error.message}`
-    : `Decrypted with GPG for Gmail${warn ? '. WARNING: do not trust its signature.' : ''}`;
+    : `Decrypted with GPG for All${warn ? '. WARNING: do not trust its signature.' : ''}`;
   box.appendChild(label);
   if (!res.error) {
     const pre = document.createElement('pre');
@@ -1031,7 +1031,7 @@ function signedBox(res) {
   const label = document.createElement('div');
   label.style.cssText = `font:600 12px system-ui,sans-serif;margin-bottom:6px;color:${color}`;
   label.textContent = res.error ? `Could not check the signature: ${res.error.message}`
-    : `Signed text, opened with GPG for Gmail${warn ? '. WARNING: do not trust its signature' : ''}. Only the text in this box is covered.${res.signature.status === 'invalid' ? ' The email may have been changed, or reformatted on the way.' : ''}`;
+    : `Signed text, opened with GPG for All${warn ? '. WARNING: do not trust its signature' : ''}. Only the text in this box is covered.${res.signature.status === 'invalid' ? ' The email may have been changed, or reformatted on the way.' : ''}`;
   box.appendChild(label);
   if (!res.error) {
     const pre = document.createElement('pre');
