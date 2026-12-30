@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import * as openpgp from 'openpgp';
 
 globalThis.__PREVIEW__ = true; // these features are off in normal builds
+globalThis.__COMPOSE__ = true;
+globalThis.__SIGNATURES__ = true; // previews have both on too
 
 const store = {};
 let listener;

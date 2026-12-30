@@ -19,6 +19,22 @@ export const sealed = await openpgp.encrypt({
     '--B--', ''].join('\r\n') }),
   encryptionKeys: await openpgp.readKey({ armoredKey: me.publicKey }),
 });
+// Messages for the signature checks. Carol revoked her key after signing.
+const generate = (name) => openpgp.generateKey({ type: 'ecc', curve: 'curve25519Legacy', userIDs: [{ name, email: `${name}@example.com` }], format: 'object' });
+const [bobKey, carolKey, daveKey] = await Promise.all(['bob', 'carol', 'dave'].map(generate));
+export const bob = { publicKey: bobKey.publicKey.armor(), privateKey: bobKey.privateKey.armor(), fingerprint: bobKey.publicKey.getFingerprint().toUpperCase() };
+export const carol = { publicKey: carolKey.publicKey.armor(), revoked: (await openpgp.revokeKey({ key: carolKey.privateKey, format: 'object' })).publicKey.armor() };
+const signed = async (text, signer) => openpgp.encrypt({
+  message: await openpgp.createMessage({ text }),
+  encryptionKeys: await openpgp.readKey({ armoredKey: me.publicKey }),
+  signingKeys: signer?.privateKey,
+});
+const block = (message) => `<div>${message.trim().split(/\r?\n/).join('<br>')}</div>`;
+const signedThread = (await Promise.all([
+  signed('From Bob', bobKey), signed('From nobody'), signed('From Dave', daveKey), signed('From Carol', carolKey),
+])).map(block).join('');
+const signedMime = await signed('Content-Type: text/plain\r\nFrom: Alice <alice@example.com>\r\nSubject: Signed subject\r\n\r\nSigned body\r\n', bobKey);
+
 const email = `<p>Hi there</p><div>${armored.trim().split(/\r?\n/).join('<br>')}</div><p>Regards</p>`;
 const escape = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 const pages = {
@@ -43,12 +59,23 @@ const pages = {
     return `<span>${link}<img></a><div>${link}Preview</a><span>${name}</span></div></span>`;
   }).join('')}</div>`,
   '/sealed': sealed,
+  '/signed': `<!doctype html><body>${signedThread}`,
+  '/signed-mime': '<!doctype html><body>Mail<div download_url="application/octet-stream:encrypted.asc:https://mail.google.com/sealed-signed">encrypted.asc</div>',
+  '/sealed-signed': signedMime,
   '/real-mime': '<!doctype html><body>Inbox<iframe src="/real-mime-app" width=900 height=600></iframe>',
   '/real-mime-app': '<!doctype html><body>List<iframe sandbox="allow-same-origin allow-scripts" src="https://www-mail.icloud-sandbox.com/mime-message" width=800 height=400></iframe>',
   '/mime-message': '<!doctype html><body><p>...</p><div><img><div>version.asc</div><div>12 bytes</div></div><div><img><div>encrypted.asc</div><div>2 KB</div></div>',
   '/plain': '<!doctype html><body>Just a normal email',
   // A stand-in for Gmail's compose window, open in the lower right corner.
   '/composing': '<!doctype html><body>Inbox<div role="dialog" style="position:fixed;right:16px;bottom:0;width:500px;height:400px;background:#fff"><input name="subjectbox"><div contenteditable="true" role="textbox">Draft</div><button id="discard" style="position:absolute;right:8px;bottom:8px;width:32px;height:32px">x</button></div>',
+  // Stand-ins for Gmail's compose windows, not copies of its real layout. The To
+  // field is as far above the message box as Gmail's is. Beside two drafts is an inbox row, whose address must not become a recipient.
+  '/compose': `<!doctype html><body><div role="main"><span email="stranger@example.com">Stranger</span></div>
+<div role="dialog" id="one"><div><span email="bob@example.com">Bob</span></div><input name="subjectbox" value="Plans">${'<div>'.repeat(16)}<div contenteditable="true" role="textbox">Meet at noon</div>${'</div>'.repeat(16)}</div>
+<div role="dialog" id="two"><input name="subjectbox" value="Other"><div><div contenteditable="true" role="textbox">Second draft</div></div><input type="hidden" name="attach" value="1"></div>`,
+  // A reply under a received email, with the quoted text folded away.
+  '/reply': `<!doctype html><body><div role="main"><div data-message-id="1"><span email="stranger@example.com">Stranger</span><div>Earlier</div></div>
+<div id="one"><div><span email="bob@example.com">Bob</span></div><div><div contenteditable="true" role="textbox">Reply</div></div><div role="button" aria-label="Show trimmed content">...</div></div></div>`,
   // A guess at Outlook.com: the email is in the page itself, beside a list, and
   // single letters are shortcuts unless typed into one of the page's own fields.
   '/outlook': `<!doctype html><body><div role="listbox">-----BEGIN PGP MESSAGE----- hQEM</div><div role="document" aria-label="Message body">${email}</div>`,

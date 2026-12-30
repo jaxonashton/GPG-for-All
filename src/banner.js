@@ -6,6 +6,18 @@ if (globalThis.__PREVIEW__) {
   for (const el of document.querySelectorAll('[data-preview]')) el.hidden = el.dataset.preview === 'off';
 }
 
+if (globalThis.__COMPOSE__) {
+  for (const el of document.querySelectorAll('[data-compose]')) el.hidden = false;
+}
+
+if (globalThis.__SIGNATURES__) {
+  for (const el of document.querySelectorAll('[data-signatures]')) el.hidden = false;
+}
+
+if (globalThis.__COMPOSE__ || globalThis.__SIGNATURES__) {
+  for (const el of document.querySelectorAll('[data-public-keys]')) el.hidden = false;
+}
+
 // Chromium browsers and Firefox get updates from the store instead.
 const el = globalThis.__STORE__ ? null : document.getElementById('update');
 if (el) {

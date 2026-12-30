@@ -90,9 +90,10 @@
   </form>
   <p id="status"></p>
 
+  <div data-public-keys hidden>
+  <h1>Other people's public keys</h1>
+  <p class="hint"><span data-signatures hidden>Used to check who signed a message you decrypt. </span><span data-compose hidden>Needed to encrypt an email to them. </span>Saved keys stay on this computer<span data-preview="on" hidden> unless you turn on sync</span>. Nothing is looked up online<span data-preview="on" hidden> unless you search</span>.</p>
   <div data-preview="on" hidden>
-  <h1>Recipients' public keys</h1>
-  <p class="hint">To encrypt an email, GPG for Gmail needs the recipient's public key. Saved keys stay on this computer unless you turn on sync. Nothing is looked up online unless you search.</p>
   <form id="findform">
     <label for="findemail">Find a key by email address</label>
     <input id="findemail" type="email" required autocomplete="off" placeholder="name@example.com">
@@ -101,6 +102,7 @@
   </form>
   <p id="findstatus"></p>
   <div id="findresults"></div>
+  </div>
   <ul id="pubkeys"></ul>
   <form id="pubform">
     <label for="pubkey">Add public key(s)</label>
@@ -109,7 +111,9 @@
     <button type="submit">Add key</button>
   </form>
   <p id="pubstatus"></p>
+  </div>
 
+  <div data-preview="on" hidden>
   <h1>Sync and backup</h1>
   <p class="hint">This file holds your settings and saved public keys, and your private key if you tick the box. To move only your key to another app, use <strong>Back up your key</strong> above.</p>
   <div id="syncbox" hidden>
