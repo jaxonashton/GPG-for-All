@@ -200,8 +200,11 @@ async function testSmartButton(options) {
     const label = (await each(page, function () { return this.querySelector('.fab.decrypt').textContent; }))[0];
     check('its button says Check signature', label.includes('Check signature'), label);
     await click(page, 'Check signature');
-    const read = await until(path, async () => { const s = await text(page); return s.includes(words) && s; });
-    check(name, read.includes('On two lines') && read.includes('Regards') && !read.includes('BEGIN PGP'), read);
+    const report = await until(path, async () => { const s = await dialog(page); return s.includes(words) && s; });
+    check(name, report.includes('Signature check'), report);
+    const read = await text(page);
+    check('shows the signed text, without claiming a good signature', read.includes('On two lines') && read.includes('Regards') && !read.includes('BEGIN PGP') && !read.includes('Signed by'), read);
+    check('warns in the text only when the signature is bad', read.includes('WARNING') === path.endsWith('changed'), read);
   }
 
   for (const path of ['mime', 'mime-links', 'pgp-file']) {
@@ -219,13 +222,7 @@ async function testSmartButton(options) {
   const signedFrame = await open('https://www.icloud.com/mail/clearsigned-frame', mock);
   await until('signed frame button', () => shows(signedFrame));
   await click(signedFrame, 'Check signature');
-  check('iCloud: checks a signed email in a frame', await until('signed in frame', async () => {
-    for (const sessionId of signedFrame.frames) {
-      const r = await cdp('Runtime.evaluate', { expression: 'document.body.innerText', returnByValue: true }, sessionId);
-      if (r.result.value.includes('Signed by bob')) return true;
-    }
-    return false;
-  }));
+  check('iCloud: checks a signed email in a frame', await until('signed in frame', async () => (await dialog(signedFrame)).includes('Signed by bob')));
   const quiet = await open('https://www.icloud.com/mail/plain', mock);
   await settle();
   check('iCloud: no button on an ordinary email', !(await shows(quiet)));

@@ -1,6 +1,5 @@
-// The words for a signature result. For decrypted mail a result is only shown in
-// the extension's own dialogs, which an email can't draw or change. Signed-only
-// text (test builds) shows it in the page, where an email could imitate it.
+// The words for a signature result. A result is only ever shown in the
+// extension's own dialogs, which an email can't draw or change.
 export function describeSignature(sig) {
   const name = sig.signer || 'a key you have saved';
   const print = sig.fingerprint ? `\nKey fingerprint: ${sig.fingerprint.replace(/(.{4})/g, '$1 ').trim()}` : '';

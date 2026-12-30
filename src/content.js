@@ -616,7 +616,7 @@ async function decryptFound(elements, signed, attachments, inFrames, state) {
     render(el, results);
   }
   for (const el of signed) {
-    if (el.isConnected) renderSigned(el, await checkSigned(extractSigned(el.innerText)));
+    if (el.isConnected) renderSigned(el, await checkSigned(extractSigned(el.innerText), state));
   }
   if (inFrames && !(await decryptFrames(state))) return;
   for (const attachment of attachments) {
@@ -684,9 +684,13 @@ function signatureLine(signature) {
   return p;
 }
 
-async function checkSigned(blocks) {
+async function checkSigned(blocks, state) {
   const results = [];
-  for (const armored of blocks) results.push(await send({ type: 'verify', armored }));
+  for (const armored of blocks) {
+    const res = await send({ type: 'verify', armored });
+    if (res.signature) state.checked.push(res);
+    results.push(res);
+  }
   return results;
 }
 
@@ -713,7 +717,7 @@ async function decryptFrames(state) {
       results.push(res);
     }
     const signed = [];
-    for (const blocks of next.signed || []) signed.push(await checkSigned(blocks));
+    for (const blocks of next.signed || []) signed.push(await checkSigned(blocks, state));
     await send({ type: 'frameResults', frameId: next.frameId, results, ...(signed.length && { signed }) });
   }
   return true;
@@ -1014,18 +1018,19 @@ function resultBox(res) {
   return box;
 }
 
-// Signed text is shown in place of the block. Only a good signature is green.
+// Signed text is shown in place of the block. Like decrypted text, it carries a
+// warning for a bad signature but never claims a good one, because an email
+// could be written to look the same. The Signature check dialog says who signed.
 function signedBox(res) {
-  const status = res.signature?.status;
-  const color = status === 'valid' ? '#1e8e3e' : status === 'unknown' ? '#8a6100' : '#c5221f';
+  const warn = isBadSignature(res.signature);
+  const color = res.error || warn ? '#c5221f' : '#5f6368';
   const box = document.createElement('div');
   box.setAttribute(DONE_ATTR, '');
   box.style.cssText = `border-left:3px solid ${color};padding:4px 0 4px 12px;margin:4px 0;`;
   const label = document.createElement('div');
   label.style.cssText = `font:600 12px system-ui,sans-serif;margin-bottom:6px;color:${color}`;
   label.textContent = res.error ? `Could not check the signature: ${res.error.message}`
-    : status === 'none' ? 'No signature could be read here.'
-      : `${describeSignature(res.signature).text} Only the text in this box is covered.${status === 'invalid' ? ' The email may have been changed, or reformatted on the way.' : ''}`;
+    : `Signed text, opened with GPG for Gmail${warn ? '. WARNING: do not trust its signature' : ''}. Only the text in this box is covered.${res.signature.status === 'invalid' ? ' The email may have been changed, or reformatted on the way.' : ''}`;
   box.appendChild(label);
   if (!res.error) {
     const pre = document.createElement('pre');
