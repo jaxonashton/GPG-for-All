@@ -1,6 +1,6 @@
-// Create, back up, remove and restore a key on the settings page of a preview
-// build, then check the two files with GnuPG. Shared by the Chrome and Firefox
-// tests, which run only this when PREVIEW=1.
+// Create, back up, remove and restore a key on the settings page, then check
+// the two files with GnuPG. Shared by the Chrome and Firefox tests, which run
+// only this when KEYS=1.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

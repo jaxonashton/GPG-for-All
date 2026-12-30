@@ -3,8 +3,6 @@
 // differently. Every request goes to a local server, so nothing reaches the
 // internet.
 //   npm run firefox && npm run test:firefox
-//   npm run firefox:compose && COMPOSE=1 npm run test:firefox
-//   npm run firefox:preview && PREVIEW=1 npm run test:firefox   (creating and backing up a key)
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
@@ -18,14 +16,11 @@ import { CSP, EVIL, HOST_ID, PASS, bob, corsFor, me, pageFor, redirectFor, seale
 import { signatureChecks } from './signatures.mjs';
 import { OUTLOOK_HOSTS } from '../src/outlook-hosts.js';
 
-const PREVIEW = process.env.PREVIEW === '1';
-// Previews have the compose button too.
-const COMPOSE = PREVIEW || process.env.COMPOSE === '1';
+const KEYS = process.env.KEYS === '1';
 const FIREFOX = process.env.FIREFOX || '/Applications/Firefox.app/Contents/MacOS/firefox';
 const SIGNATURES = process.env.SIGNATURES === '1';
 const offByDefault = ',outlook:false,microsoft365:false,yahoo:false';
-const ADDON_ID = COMPOSE || SIGNATURES
-  ? 'gpg-for-gmail-test@jaxonashton.github.io' : 'gpg-for-gmail@jaxonashton.github.io';
+const ADDON_ID = 'gpg-for-gmail@jaxonashton.github.io';
 const dir = mkdtempSync(join(tmpdir(), 'gpgmail-firefox-'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const listen = (server) => new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)));
@@ -120,7 +115,7 @@ const has = (path, words) => until(words, async () => (await text(path)).include
 
 run: try {
   await cmd('WebDriver:NewSession', { acceptInsecureCerts: true });
-  await cmd('Addon:Install', { path: resolve(`build/firefox${PREVIEW ? '-preview' : COMPOSE ? '-compose' : SIGNATURES ? '-signatures' : ''}`), temporary: true });
+  await cmd('Addon:Install', { path: resolve('build/firefox'), temporary: true });
   const info = await inBrowser((addon) => {
     const p = WebExtensionPolicy.getByID(addon);
     return { host: p.mozExtensionHostname };
@@ -132,7 +127,7 @@ run: try {
   check('installs with access to Gmail only', (await sites()) === 'mail.google.com', await sites());
 
   await go(`moz-extension://${info.host}/options.html`);
-  if (process.env.PREVIEW === '1') {
+  if (KEYS) {
     const element = async (selector) => Object.values((await cmd('WebDriver:FindElement', { using: 'css selector', value: selector })).value)[0];
     await keyFlow({
       run,
@@ -195,15 +190,13 @@ run: try {
   check('decrypts both emails of a conversation, asking once', await has([0, 0], 'Secret one') && await has([0, 1], 'Secret one'));
   const shown = await text([0, 0]);
   check('keeps the rest, and HTML stays text', shown.includes('Hi there') && shown.includes('Regards') && shown.includes('<script>'), shown);
-  await click('Decrypt');
-  check('says so when nothing is left to decrypt', await until('nothing', async () => (await dialog()).includes('Nothing to decrypt')));
+  check('the button goes once nothing is left to decrypt', await until('gone', async () => !(await button())?.shown));
 
   await go('https://www.icloud.com/mail/real-folded');
-  await has([0], ''); await until('folded button', async () => (await button())?.shown); await sleep(500);
-  await click('Decrypt');
-  check('explains See More when the message is folded away', await until('see more', async () => (await dialog()).includes('See More')));
-  await click('Cancel');
+  await has([0], ''); await sleep(1500);
+  check('no button while the message is folded away', !(await button())?.shown);
   await inFrame([0], () => { document.querySelector('.fold').classList.remove('fold'); });
+  await until('unfolded button', async () => (await button())?.shown);
   await click('Decrypt');
   check('decrypts after unfolding, key still unlocked', await has([0], 'Secret one'));
 
@@ -219,11 +212,9 @@ run: try {
 
   const editor = () => run(() => document.querySelector('[role=textbox]').innerHTML);
   await go('https://mail.google.com/drafting');
-  await until('drafting button', async () => (await button())?.shown);
   const written = await editor();
-  await click('Decrypt');
-  await until('drafting result', async () => (await dialog()).includes('Nothing to decrypt') || (await text()).includes('Secret one'));
-  check('Decrypt leaves a draft alone', (await editor()) === written && (await dialog()).includes('Nothing to decrypt'));
+  await sleep(1500);
+  check('no button for PGP text in a draft, which is left alone', !(await button())?.shown && (await editor()) === written);
   await go('https://mail.google.com/replying');
   await until('replying button', async () => (await button())?.shown);
   const quoted = await editor();
@@ -323,12 +314,7 @@ run: try {
   const pressDraft = (i) => run((n) => { document.querySelectorAll('[data-gpgmail-compose]')[n].openOrClosedShadowRoot.querySelector('button').click(); }, i);
   const draft = (id) => run((d) => document.querySelector(`#${d} [role=textbox]`).innerText, id);
   const to = () => ui(function () { return this.querySelector('.dialog input[type=text]').value; });
-  if (!COMPOSE) {
-    await go('https://mail.google.com/compose');
-    await until('compose page', async () => (await button())?.shown);
-    await sleep(1200);
-    check('a normal build adds nothing to drafts', (await drafts()) === 0);
-  } else {
+  {
     await go(`moz-extension://${info.host}/options.html`);
     await has([], 'me@example.com');
     await run((key) => { document.getElementById('pubkey').value = key; document.querySelector('#pubform button').click(); }, bob.publicKey);
@@ -354,7 +340,7 @@ run: try {
       verificationKeys: await openpgp.readKey({ armoredKey: me.publicKey }),
       expectSigned: true,
     });
-    check('the recipient can read it, signed', read.data === 'Meet at noon', read.data);
+    check('the recipient can read it, signed, subject inside', read.data === 'Subject: Plans\n\nMeet at noon', read.data);
     check('the other draft is untouched', (await draft('two')) === 'Second draft');
     await go('https://mail.google.com/reply');
     await until('reply button', async () => (await drafts()) === 1);

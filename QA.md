@@ -17,27 +17,18 @@ The automated tests can't see the real sites or Safari. Use the downloads from t
 In Safari, Chrome and Firefox:
 
 1. Install fresh from the DMG. The welcome page opens.
-2. Add the key on the settings page.
-3. In Gmail, open a test email and click **Decrypt**. The message appears.
-4. Enter a wrong passphrase. You get a clear error.
-5. Turn on iCloud Mail in the settings, then repeat step 3 there.
-6. Send yourself a PGP/MIME test email with an attachment (Thunderbird can make one). In Gmail, click **Decrypt**: the subject, body and attachment appear, and **Save** downloads the file. In iCloud Mail, download `encrypted.asc` when asked and choose it.
-7. Turn on Yahoo Mail in the settings, then repeat step 3 there.
-8. Turn on Outlook.com / Hotmail / Live in the settings, then repeat step 3 on Outlook.com. If you have a Microsoft 365 account, turn on Microsoft 365 and repeat step 3 there.
-9. In Yahoo Mail and Outlook, open the PGP/MIME test email, download `encrypted.asc` and choose it.
-10. In Gmail, start a new message. **Decrypt** moves off the compose window, and every button along its bottom edge works, including Discard draft. Check it again with the window minimized and full screen.
+2. Add the key on the settings page. A wrong passphrase at decrypt time gives a clear error.
+3. In Gmail, an ordinary email has no button. An encrypted one has **Decrypt**, the message appears, and **Signature check** says who signed it.
+4. Turn on iCloud Mail, then Yahoo Mail, then Outlook.com / Hotmail / Live, and repeat step 3 on each. If you have a Microsoft 365 account, do the same there.
+5. Send yourself a PGP/MIME email with an attachment (Thunderbird can make one). In Gmail, **Decrypt** shows the subject, body and attachment, and **Save** downloads it. In iCloud Mail, Outlook and Yahoo Mail, download `encrypted.asc` when asked and choose it.
+6. In settings, create a new key in a spare browser profile. Save both backup files, remove the key, and restore it from the key file.
+7. Find a public key by email address, and one that doesn't exist. Add a pasted key, remove it, add it again.
+8. Publish a throwaway key to keys.openpgp.org only if you accept that it stays public.
+9. In Gmail, write a message and use **Encrypt / Sign**: each of encrypt and sign, encrypt only, sign only. Hide the subject once. Send, then open each one.
+10. **Encrypt files and sign** with several files, attach the `.pgp` files and send. Download one and open it with **Open an encrypted file** in settings.
+11. A signed message that isn't encrypted has **Check signature**. An unsigned one says "Not signed", one from an unknown key says so, and one from a revoked key warns in red.
+12. In Chrome and Firefox, turn on sync and check the services and public keys arrive on a second profile. Save a backup file and restore it.
+13. Every button along the bottom of Gmail's compose window works with **Decrypt** showing, including Discard draft, also minimized and full screen.
+14. The settings page reads well in light and dark, and in a narrow window.
 
-When signature checks are released, or to try them first in a `GPGMAIL_SIGNATURES=1` build, use two throwaway keys that aren't yours:
-
-10. In settings, add one public key. It's listed. Remove it, then add it again.
-11. In Gmail, decrypt a message signed with that key. **Signature check** shows the right name and fingerprint.
-12. Decrypt an unsigned message, then one signed with the key you didn't add. It says "Not signed", then that the key is not in your settings.
-13. Revoke the added key and add the revoked copy in settings. It says the key was updated. The signed message now shows a red warning, in the text too.
-14. Open a signed PGP/MIME email whose From address isn't on the signer's key. It warns that they differ.
-15. Repeat step 11 in iCloud Mail, Outlook and Yahoo Mail.
-
-In a test build (`GPGMAIL_PREVIEW=1`), until launch: an ordinary email has no button; an encrypted one has **Decrypt**; a signed-only one has **Check signature**, which names the signer in the **Signature check** dialog and never inside the email; an encrypted attachment brings the button up; and **Open an encrypted file** in the settings works.
-
-10. Only if file encryption is in this release: in Gmail, choose **Encrypt files and sign** with several files, allow the downloads if asked, attach the `.pgp` files and send. Download one, click **Decrypt**, then **Choose file…**, and check it opens unchanged.
-
-Also try any feature that is new in this release on the real site.
+Also try any other feature that is new in this release on the real site.

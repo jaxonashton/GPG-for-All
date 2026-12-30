@@ -14,6 +14,7 @@ function showStatus(text, isError) {
 function showKey(res) {
   const info = $('current');
   if (globalThis.__PREVIEW__) showKeyExtras(res);
+  $('importbox').open = !res.key;
   if (!res.key) {
     info.textContent = 'No key saved.';
     $('remove').hidden = true;

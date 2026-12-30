@@ -57,7 +57,7 @@ const pages = {
   '/message': `<!doctype html><style>.fold{display:none}</style><body><div class="mail-message-defaults">${email}<div style="height:3000px"></div></div>`,
   '/real-folded': '<!doctype html><body><iframe src="https://www-mail.icloud-sandbox.com/folded" width=800 height=600></iframe>',
   '/folded': `<!doctype html><style>.fold{display:none}</style><body><blockquote class="fold">${email}</blockquote>`,
-  '/photos/': '<!doctype html><body>Photos',
+  '/photos/': `<!doctype html><body>Photos ${email}`,
   '/direct': `<!doctype html><body>${email}`,
   // Gmail puts each attachment's address on the page. iCloud only shows its name.
   '/mime': '<!doctype html><body>Mail<div download_url="application/octet-stream:encrypted.asc:https://mail.google.com/sealed">encrypted.asc</div>',
@@ -76,7 +76,7 @@ const pages = {
   '/mime-message': '<!doctype html><body><p>...</p><div><img><div>version.asc</div><div>12 bytes</div></div><div><img><div>encrypted.asc</div><div>2 KB</div></div>',
   '/plain': '<!doctype html><body>Just a normal email',
   // A stand-in for Gmail's compose window, open in the lower right corner.
-  '/composing': '<!doctype html><body>Inbox<div role="dialog" style="position:fixed;right:16px;bottom:0;width:500px;height:400px;background:#fff"><input name="subjectbox"><div contenteditable="true" role="textbox">Draft</div><button id="discard" style="position:absolute;right:8px;bottom:8px;width:32px;height:32px">x</button></div>',
+  '/composing': `<!doctype html><body>Inbox<div>${email}</div><div role="dialog" style="position:fixed;right:16px;bottom:0;width:500px;height:400px;background:#fff"><input name="subjectbox"><div contenteditable="true" role="textbox">Draft</div><button id="discard" style="position:absolute;right:8px;bottom:8px;width:32px;height:32px">x</button></div>`,
   '/clearsigned': `<!doctype html><body>${inHtml(clearsigned)}`,
   '/clearsigned-changed': `<!doctype html><body>${inHtml(clearsigned.replace('Signed words', 'Other words'))}`,
   '/clearsigned-frame': '<!doctype html><body><iframe src="https://www-mail.icloud-sandbox.com/clearsigned" width=800 height=600></iframe>',

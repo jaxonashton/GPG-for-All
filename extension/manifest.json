@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "GPGmail",
-  "description": "Decrypt PGP-encrypted messages in Gmail, iCloud Mail, Outlook and Yahoo Mail.",
-  "version": "2.2.0",
+  "description": "Encrypt and sign in Gmail. Read PGP email in Gmail, iCloud Mail, Outlook and Yahoo Mail.",
+  "version": "3.0.0",
   "permissions": ["storage"],
   "host_permissions": ["https://api.github.com/*"],
   "background": {

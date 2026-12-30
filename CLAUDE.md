@@ -10,7 +10,7 @@ Leave them out for README, test, build and other internal changes. Don't add new
 
 # Unfinished features
 
-Encrypting, signing, file encryption, public keys and signature checks aren't released. They run only when `globalThis.__PREVIEW__` is true, in builds made with `GPGMAIL_PREVIEW=1`. Signature checks and saved public keys also have their own switch, `globalThis.__SIGNATURES__` (`GPGMAIL_SIGNATURES=1`), so they can launch on their own. Reading PGP/MIME email, Outlook and Yahoo Mail are released. Until the user says to launch them, keep them off in normal builds and out of the README and changelog. The README text for them is in commit 90fa7bd.
+There are none: everything up to 3.0 is released. `globalThis.__PREVIEW__`, `__COMPOSE__` and `__SIGNATURES__` are old test switches that `scripts/build.mjs` now always turns on. To hold back a new feature, give it its own switch there, and keep it out of the README and changelog until the user says to launch it.
 
 # Releases
 

@@ -5,21 +5,13 @@
 //   node scripts/build.mjs --chromium  Chrome, Edge, Brave...: build/chromium/ and a zip
 //   node scripts/build.mjs --firefox   Firefox and its relatives: build/firefox/ and a zip
 //
-// Set GPGMAIL_PREVIEW=1 to turn on unfinished features, for testing only.
-// GPGMAIL_COMPOSE=1 turns on just one of them, encrypting and signing what you write, and files.
-// GPGMAIL_SIGNATURES=1 turns on just one of them, signature checks.
 import * as esbuild from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
 const browser = ['chromium', 'firefox'].find((name) => process.argv.includes(`--${name}`)) || 'safari';
 const store = browser !== 'safari'; // published in an extension store
-const preview = process.env.GPGMAIL_PREVIEW === '1';
-const compose = preview || process.env.GPGMAIL_COMPOSE === '1';
-const signatures = preview || process.env.GPGMAIL_SIGNATURES === '1';
-const testing = compose || signatures;
-const parts = [compose && 'compose', signatures && 'signatures'].filter(Boolean).join('-');
-const STORE_DIR = `build/${browser}${preview ? '-preview' : parts ? `-${parts}` : ''}`;
+const STORE_DIR = `build/${browser}`;
 
 const options = {
   entryPoints: {
@@ -34,12 +26,10 @@ const options = {
   format: 'iife',
   target: { safari: 'safari16', chromium: 'chrome120', firefox: 'firefox140' }[browser],
   // Read these directly where they're used, not through a shared constant, or
-  // esbuild can't leave the switched-off code out of the store packages.
-  // __COMPOSE__ covers encrypting and signing from the compose window, and
-  // encrypting and opening files. __SIGNATURES__ covers signature checks. Either
-  // one brings in saved public keys, and previews have both. __PREVIEW__ covers
-  // hiding the subject and the rest.
-  define: { 'globalThis.__STORE__': String(store), 'globalThis.__PREVIEW__': String(preview), 'globalThis.__COMPOSE__': String(compose), 'globalThis.__SIGNATURES__': String(signatures) },
+  // esbuild can't leave the switched-off code out. The last three were test
+  // switches: everything behind them was released in 3.0. To hold back a new
+  // feature, give it a switch of its own here.
+  define: { 'globalThis.__STORE__': String(store), 'globalThis.__PREVIEW__': 'true', 'globalThis.__COMPOSE__': 'true', 'globalThis.__SIGNATURES__': 'true' },
   minify: false,
   minifySyntax: store, // drops switched-off code from the store package
   legalComments: 'linked',
@@ -67,9 +57,7 @@ async function buildForStore() {
     manifest.background = { scripts: [manifest.background.service_worker] };
     manifest.browser_specific_settings = {
       gecko: {
-        // Permanent once published. Test builds get their own, so they never
-        // share the released extension's saved key.
-        id: testing ? 'gpg-for-gmail-test@jaxonashton.github.io' : 'gpg-for-gmail@jaxonashton.github.io',
+        id: 'gpg-for-gmail@jaxonashton.github.io', // permanent once published
         strict_min_version: '140.0', // first version that reads the line below
         data_collection_permissions: { required: ['none'] },
       },
@@ -82,13 +70,12 @@ async function buildForStore() {
   manifest.optional_host_permissions = others.flatMap((script) => script.matches);
   manifest.permissions.push('scripting');
   // Finding a key: some domains only answer once the user allows their site.
-  if (preview) manifest.optional_host_permissions.push('https://*/*');
+  manifest.optional_host_permissions.push('https://*/*');
   // Google allows "for Gmail" with the trademark sign, but not names built from its marks.
   manifest.name = 'GPG for Gmail\u2122';
-  manifest.description = 'Decrypt PGP-encrypted messages in Gmail\u2122, iCloud Mail, Outlook and Yahoo Mail. Your private key stays on your computer.';
+  manifest.description = 'Encrypt and sign in Gmail\u2122. Read PGP email in Gmail, iCloud Mail, Outlook and Yahoo Mail. Your key stays on your computer.';
   delete manifest.host_permissions; // only used by Safari's update check
   manifest.action = { default_title: 'GPG for Gmail settings' }; // toolbar button, opens settings
-  if (testing) manifest.name = `GPG for Gmail\u2122 (${preview || !compose ? 'test build' : 'compose test build'})`;
   writeFileSync(`${STORE_DIR}/manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`);
 
   // The pages are written for Safari on a Mac. Swap the parts that differ.
@@ -107,11 +94,6 @@ async function buildForStore() {
   ]);
 
   await esbuild.build(options);
-
-  if (testing) {
-    console.log(`Built ${STORE_DIR}, a test build with unfinished features. Don't share it.`);
-    return;
-  }
 
   const zip = `GPG-for-Gmail-${browser}-${manifest.version}.zip`;
   rmSync(`build/${zip}`, { force: true });

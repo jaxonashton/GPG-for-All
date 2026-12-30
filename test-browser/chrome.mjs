@@ -1,8 +1,6 @@
 // Runs build/chromium in a hidden Chrome with a throwaway profile, against a
 // mock www.icloud.com, mail.google.com, Outlook and mail.yahoo.com. The real pages may be laid out differently.
 //   npm run chromium && npm run test:chrome
-//   npm run chromium:compose && COMPOSE=1 npm run test:chrome
-//   npm run chromium:preview && PREVIEW=1 npm run test:chrome   (creating and backing up a key)
 import { spawn } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,11 +13,9 @@ import { signatureChecks } from './signatures.mjs';
 
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
-const PREVIEW = process.env.PREVIEW === '1';
-// Previews have the compose button too.
-const COMPOSE = PREVIEW || process.env.COMPOSE === '1';
+const KEYS = process.env.KEYS === '1';
 const SIGNATURES = process.env.SIGNATURES === '1';
-const BUILD = `build/chromium${PREVIEW ? '-preview' : COMPOSE ? '-compose' : SIGNATURES ? '-signatures' : ''}`;
+const BUILD = 'build/chromium';
 const offByDefault = ',outlook:false,microsoft365:false,yahoo:false';
 
 const profile = mkdtempSync(join(tmpdir(), 'gpgmail-'));
@@ -265,7 +261,7 @@ run: try {
   writeFileSync(join(copy, 'manifest.json'), JSON.stringify(manifest));
   const { id: ext } = await cdp('Extensions.loadUnpacked', { path: copy });
   const options = await open(`chrome-extension://${ext}/options.html`);
-  if (PREVIEW) {
+  if (KEYS) {
     await testKeys(options);
     await testSubject(options);
     await testSmartButton(options);
@@ -322,8 +318,7 @@ run: try {
   const text = await until('plaintext', async () => { const t = await mail.evaluate(inner); return t.includes('Secret one') && t; });
   check('decrypts in place and keeps the rest', text.includes('Hi there') && text.includes('Regards') && text.includes('Decrypted with GPG for Gmail'), text);
   check('HTML in a message stays text', text.includes('<script>'), text);
-  await click(mail, 'Decrypt');
-  check('says so when nothing is left to decrypt', await until('nothing', async () => (await dialog(mail)).includes('Nothing to decrypt')));
+  check('the button goes once nothing is left to decrypt', await until('gone', async () => !(await buttons(mail)).includes(true)));
   const stored = await options.evaluate("chrome.storage.local.get().then(Object.keys)");
   check('passphrase is not saved', !stored.includes('passphrase'), stored.join());
 
@@ -338,6 +333,7 @@ run: try {
   const real = await open('https://www.icloud.com/mail/real', mock);
   await ready(real, 2);
   check('real layout: one button for a conversation of two emails', (await buttons(real)).length === 1);
+  await until('real button', async () => (await buttons(real))[0]);
   const icloudCorner = await corner(real);
   check('button is in the lower right corner', icloudCorner === '24,24', icloudCorner);
   // Lock the key again, so the passphrase box has to open.
@@ -346,16 +342,18 @@ run: try {
   await until('real passphrase', async () => (await dialog(real)).includes('Passphrase needed'));
   await type(real, PASS); await click(real, 'Unlock');
   check('real layout: decrypts both, asking once', await until('real text', async () => (await frameText(real, 0)).includes('Secret one') && (await frameText(real, 1)).includes('Secret one')));
-  check('no box left open', (await dialog(real)) === '');
+  check('then says they were not signed', await until('signature box', async () => (await dialog(real)).includes('Not signed')));
+  await click(real, 'Close');
 
   const folded = await open('https://www.icloud.com/mail/real-folded', mock);
   await until('folded frame', async () => folded.frames.length === 1);
   await new Promise((r) => setTimeout(r, 700));
-  await click(folded, 'Decrypt');
-  check('explains See More when the message is folded away', await until('see more', async () => (await dialog(folded)).includes('See More')));
-  await click(folded, 'Cancel');
+  check('no button while the message is folded away', !(await buttons(folded)).includes(true));
   await cdp('Runtime.evaluate', { expression: "document.querySelector('.fold').classList.remove('fold')" }, folded.frames[0]);
+  await until('unfolded button', async () => (await buttons(folded)).includes(true));
   await click(folded, 'Decrypt');
+  await until('unfolded passphrase', async () => (await frameText(folded)).includes('Secret one') || (await dialog(folded)).includes('Passphrase needed'));
+  await type(folded, PASS); await click(folded, 'Unlock');
   check('decrypts after unfolding', await until('unfolded text', async () => (await frameText(folded)).includes('Secret one')));
 
   const photos = await open('https://www.icloud.com/photos/', mock);
@@ -369,22 +367,22 @@ run: try {
   await click(direct, 'Decrypt');
   check('also works without frames, key still unlocked', await until('direct text', async () => (await direct.evaluate('document.body.innerText')).includes('Secret one')));
   const plain = await open('https://www.icloud.com/mail/plain', mock);
-  check('button shows on an ordinary email, as in Gmail', await until('plain', async () => (await buttons(plain)).includes(true)));
+  await new Promise((r) => setTimeout(r, 1500));
+  check('no button on an ordinary email', !(await buttons(plain)).includes(true));
 
   const gmail = await open('https://mail.google.com/direct', mock);
   await until('gmail button', async () => (await buttons(gmail)).includes(true));
+  check('Gmail and iCloud put the button in the same place', (await corner(gmail)) === icloudCorner);
   await click(gmail, 'Decrypt');
   check('Gmail decrypts with the same key', await until('gmail text', async () => (await gmail.evaluate('document.body.innerText')).includes('Secret one')));
-  const gmailPlain = await open('https://mail.google.com/plain', mock);
-  check('Gmail still always shows its button', await until('gmail plain', async () => (await buttons(gmailPlain)).includes(true)));
-  check('Gmail and iCloud put the button in the same place', (await corner(gmailPlain)) === icloudCorner);
+  // Left unopened, for turning Gmail off and on again later.
+  const gmailPlain = await open('https://mail.google.com/direct', mock);
+  await until('gmail second', async () => (await buttons(gmailPlain)).includes(true));
   const editor = "document.querySelector('[role=textbox]').innerHTML";
   const drafting = await open('https://mail.google.com/drafting', mock);
-  await until('drafting button', async () => (await buttons(drafting)).includes(true));
   const written = await drafting.evaluate(editor);
-  await click(drafting, 'Decrypt');
-  await until('drafting result', async () => (await dialog(drafting)).includes('Nothing to decrypt') || (await drafting.evaluate('document.body.innerText')).includes('Secret one'));
-  check('Decrypt leaves a draft alone', (await drafting.evaluate(editor)) === written && (await dialog(drafting)).includes('Nothing to decrypt'));
+  await new Promise((r) => setTimeout(r, 1500));
+  check('no button for PGP text in a draft, which is left alone', !(await buttons(drafting)).includes(true) && (await drafting.evaluate(editor)) === written);
   const replying = await open('https://mail.google.com/replying', mock);
   await until('replying button', async () => (await buttons(replying)).includes(true));
   const quoted = await replying.evaluate(editor);
@@ -449,6 +447,7 @@ run: try {
   writeFileSync(file, sealed);
   const icloudMime = await open('https://www.icloud.com/mail/real-mime', mock);
   await ready(icloudMime, 1);
+  await until('icloud mime button', async () => (await buttons(icloudMime))[0]);
   await click(icloudMime, 'Decrypt');
   check('iCloud: spots encrypted.asc and says what to do', await until('steps', async () => (await dialog(icloudMime)).includes('Click encrypted.asc in the email')));
   await click(icloudMime, 'Choose file');
@@ -501,13 +500,10 @@ run: try {
   }
 
   const composing = await open('https://mail.google.com/compose', mock);
-  await until('compose page', async () => (await buttons(composing)).includes(true));
+  await until('compose page', async () => (await drafts(composing)).length === 2);
   await new Promise((r) => setTimeout(r, 1200));
   const draft = (page, id) => page.evaluate(`document.querySelector('#${id} [role=textbox]').innerText`);
-  if (!COMPOSE) {
-    check('a normal build adds nothing to drafts', (await drafts(composing)).length === 0);
-    check('and has no public key settings', await options.evaluate("document.getElementById('pubform').offsetParent === null"));
-  } else {
+  {
     await options.evaluate(`document.getElementById('pubkey').value=${JSON.stringify(bob.publicKey)};document.querySelector('#pubform button').click()`);
     check('settings save a public key', await until('pubkey', () => options.evaluate("document.getElementById('pubkeys').textContent.includes('bob@example.com')")));
     check('one button under each draft, and no floating one', (await drafts(composing)).length === 2
@@ -521,7 +517,7 @@ run: try {
       return [...this.querySelectorAll('.dialog option')].map((o) => o.value).join()
         + [...this.querySelectorAll('.dialog label.inline, .dialog input[type=file]')].filter((el) => el.offsetParent).length;
     }))[0];
-    check('offers files, and no subject choice yet', choices === 'encrypt-sign,encrypt,sign,files-sign,files0', choices);
+    check('offers files, and to hide the subject', choices === 'encrypt-sign,encrypt,sign,files-sign,files1', choices);
     await click(composing, 'Cancel');
     await pressDraft(composing, 0);
     await until('first dialog', async () => (await dialog(composing)).includes('Recipients'));
@@ -538,9 +534,9 @@ run: try {
       verificationKeys: await openpgp.readKey({ armoredKey: me.publicKey }),
       expectSigned: true,
     });
-    check('the recipient can read it, signed', opened.data === 'Meet at noon', opened.data);
-    check('the other draft and the subject are untouched', (await draft(composing, 'two')) === 'Second draft'
-      && (await composing.evaluate("document.querySelector('#one input').value")) === 'Plans');
+    check('the recipient can read it, signed, subject inside', opened.data === 'Subject: Plans\n\nMeet at noon', opened.data);
+    check('hides the subject and leaves the other draft alone', (await draft(composing, 'two')) === 'Second draft'
+      && (await composing.evaluate("document.querySelector('#one input').value")) === 'Encrypted message');
     const reply = await open('https://mail.google.com/reply', mock);
     await until('reply button', async () => (await drafts(reply)).length === 1);
     await pressDraft(reply, 0);
@@ -593,11 +589,11 @@ run: try {
     check('warns when the files together pass 25 MB', heavy.includes('Together they are over 25 MB'), heavy);
 
     // The saved file opens again through Decrypt and Choose file.
-    // A page with no draft in it, so Decrypt finds nothing and offers to choose a file.
-    const reading = await open('https://mail.google.com/reply', mock);
+    // An email showing a .pgp attachment: Decrypt asks for the downloaded file.
+    const reading = await open('https://mail.google.com/pgp-file', mock);
     await until('reading button', async () => (await buttons(reading)).includes(true));
     await click(reading, 'Decrypt');
-    await until('nothing to decrypt', async () => (await dialog(reading)).includes('Nothing to decrypt'));
+    await until('download steps', async () => (await dialog(reading)).includes('download it, then choose'));
     await click(reading, 'Choose file');
     const chooser = await until('file box', async () => {
       const [root] = await roots(reading);
@@ -616,7 +612,7 @@ run: try {
 
   await tick('gmail');
   check('turning Gmail off hides its button at once', await status('Gmail is off') && await until('gmail off', async () => !(await buttons(gmailPlain)).includes(true)));
-  check('iCloud Mail stays on', (await buttons(plain)).includes(true));
+  check('iCloud Mail stays on', (await buttons(photos)).includes(true));
   await tick('gmail');
   check('and on again', await until('gmail on', async () => (await buttons(gmailPlain)).includes(true)));
   await tick('icloud');

@@ -8,7 +8,8 @@
 #   sh scripts/build-safari-clt.sh --zip      also make build/GPGmail-<version>.zip for a release
 #   sh scripts/build-safari-clt.sh --dmg      also make build/GPGmail-<version>.dmg, the styled installer
 #
-# Set GPGMAIL_PREVIEW=1 to turn on unfinished features, for testing only.
+# Set GPGMAIL_PREVIEW=1 for a test copy, "GPGmail test", which sits beside the
+# installed app and has its own saved key.
 set -e
 
 if { [ "$GPGMAIL_PREVIEW" = "1" ] || [ "$GPGMAIL_COMPOSE" = "1" ] || [ "$GPGMAIL_SIGNATURES" = "1" ]; } && { [ "$1" = "--zip" ] || [ "$1" = "--dmg" ]; }; then
