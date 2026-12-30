@@ -47,6 +47,8 @@ const pages = {
   '/real-mime-app': '<!doctype html><body>List<iframe sandbox="allow-same-origin allow-scripts" src="https://www-mail.icloud-sandbox.com/mime-message" width=800 height=400></iframe>',
   '/mime-message': '<!doctype html><body><p>...</p><div><img><div>version.asc</div><div>12 bytes</div></div><div><img><div>encrypted.asc</div><div>2 KB</div></div>',
   '/plain': '<!doctype html><body>Just a normal email',
+  // A stand-in for Gmail's compose window, open in the lower right corner.
+  '/composing': '<!doctype html><body>Inbox<div role="dialog" style="position:fixed;right:16px;bottom:0;width:500px;height:400px;background:#fff"><input name="subjectbox"><div contenteditable="true" role="textbox">Draft</div><button id="discard" style="position:absolute;right:8px;bottom:8px;width:32px;height:32px">x</button></div>',
   // A guess at Outlook.com: the email is in the page itself, beside a list, and
   // single letters are shortcuts unless typed into one of the page's own fields.
   '/outlook': `<!doctype html><body><div role="listbox">-----BEGIN PGP MESSAGE----- hQEM</div><div role="document" aria-label="Message body">${email}</div>`,

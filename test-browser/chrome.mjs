@@ -233,6 +233,21 @@ try {
   await until('gmail frames button', async () => (await buttons(gmailFrames)).length > 0);
   check('Gmail still runs in the main page only', (await buttons(gmailFrames)).length === 1);
 
+  const composing = await open('https://mail.google.com/composing', mock);
+  await until('composing button', async () => (await buttons(composing)).includes(true));
+  const reachable = () => composing.evaluate("(() => { const b = document.getElementById('discard').getBoundingClientRect(); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2).id === 'discard'; })()");
+  const style = (css) => composing.evaluate(`document.querySelector('[role=dialog]').style.cssText += ${JSON.stringify(css)}`);
+  const moved = async (name, test) => check(name, await until(name, async () => test((await corner(composing)).split(',').map(Number))), await corner(composing));
+  await moved('button moves left of a compose window', ([right, bottom]) => right > 516 && bottom === 24);
+  check('Discard draft can be clicked', await reachable());
+  await style(';width:260px;height:40px');
+  await moved('and left of a minimized one', ([right, bottom]) => right > 276 && right < 516 && bottom === 24);
+  await style(';left:40px;right:40px;top:80px;bottom:40px;width:auto;height:auto');
+  await moved('goes to the top when compose fills the screen', ([right, bottom]) => right === 24 && bottom > 400);
+  check('Discard draft can be clicked there too', await reachable());
+  await style(';display:none');
+  await moved('and back when compose closes', ([right, bottom]) => right === 24 && bottom === 24);
+
   const gmailMime = await open('https://mail.google.com/mime', mock);
   await until('mime button', async () => (await buttons(gmailMime)).includes(true));
   await click(gmailMime, 'Decrypt');

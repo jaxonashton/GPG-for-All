@@ -101,6 +101,33 @@ if (IS_GMAIL) {
   setInterval(update, 1000);
 }
 
+// Gmail's compose windows open over the button's corner, where it would cover
+// Discard draft. While one is there, move left of it, or to the top of the page
+// if there is no room. A minimized or full-screen window counts too.
+function avoidCompose() {
+  if (fab.hidden) return;
+  const stacked = !composeFab.hidden; // Encrypt / Sign sits above Decrypt
+  const width = Math.max(fab.offsetWidth, stacked ? composeFab.offsetWidth : 0);
+  const height = fab.offsetHeight + (stacked ? 48 : 0);
+  const windows = [...document.querySelectorAll('[role="dialog"]')]
+    .filter((el) => el.querySelector(`input[name="subjectbox"], ${BODY_SELECTOR}`))
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width && r.height)
+    .sort((a, b) => b.right - a.right);
+  let right = 24;
+  for (const r of windows) {
+    if (r.left < innerWidth - right && r.right > innerWidth - right - width
+      && r.top < innerHeight - 24 && r.bottom > innerHeight - 24 - height) right = Math.ceil(innerWidth - r.left) + 12;
+  }
+  const top = right + width > innerWidth;
+  for (const [button, offset] of [[fab, 0], [composeFab, 48]]) {
+    button.style.right = `${top ? 24 : right}px`;
+    button.style.top = top ? `${8 + offset}px` : 'auto';
+    button.style.bottom = top ? 'auto' : `${24 + offset}px`;
+  }
+}
+if (IS_GMAIL) setInterval(avoidCompose, 300);
+
 // ---- Writing: encrypt and sign the message being composed ----
 //
 // Gmail's compose window is a contenteditable box. The button appears while one
