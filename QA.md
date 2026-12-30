@@ -36,4 +36,6 @@ When signature checks are released, or to try them first in a `GPGMAIL_SIGNATURE
 14. Open a signed PGP/MIME email whose From address isn't on the signer's key. It warns that they differ.
 15. Repeat step 11 in iCloud Mail, Outlook and Yahoo Mail.
 
+In a test build (`GPGMAIL_PREVIEW=1`), until launch: an ordinary email has no button; an encrypted one has **Decrypt**; a signed-only one has **Check signature**; an encrypted attachment brings the button up; and **Open an encrypted file** in the settings works.
+
 Also try any feature that is new in this release on the real site.

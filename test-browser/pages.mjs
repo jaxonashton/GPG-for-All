@@ -40,6 +40,11 @@ const titled = await openpgp.encrypt({
   encryptionKeys: await openpgp.readKey({ armoredKey: me.publicKey }),
 });
 const email = `<p>Hi there</p><div>${armored.trim().split(/\r?\n/).join('<br>')}</div><p>Regards</p>`;
+const clearsigned = await openpgp.sign({
+  message: await openpgp.createCleartextMessage({ text: 'Signed words\nOn two lines' }),
+  signingKeys: await openpgp.readPrivateKey({ armoredKey: bob.privateKey }),
+});
+const inHtml = (s) => `<p>Hi there</p><div>${s.trim().split(/\r?\n/).join('<br>')}</div><p>Regards</p>`;
 const escape = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 const pages = {
   // Page -> same-site frame -> srcdoc frame that holds the email.
@@ -72,6 +77,10 @@ const pages = {
   '/plain': '<!doctype html><body>Just a normal email',
   // A stand-in for Gmail's compose window, open in the lower right corner.
   '/composing': '<!doctype html><body>Inbox<div role="dialog" style="position:fixed;right:16px;bottom:0;width:500px;height:400px;background:#fff"><input name="subjectbox"><div contenteditable="true" role="textbox">Draft</div><button id="discard" style="position:absolute;right:8px;bottom:8px;width:32px;height:32px">x</button></div>',
+  '/clearsigned': `<!doctype html><body>${inHtml(clearsigned)}`,
+  '/clearsigned-changed': `<!doctype html><body>${inHtml(clearsigned.replace('Signed words', 'Other words'))}`,
+  '/clearsigned-frame': '<!doctype html><body><iframe src="https://www-mail.icloud-sandbox.com/clearsigned" width=800 height=600></iframe>',
+  '/pgp-file': '<!doctype html><body>Mail<div><span>report.pdf.pgp</span></div>',
   // Stand-ins for Gmail's compose windows, not copies of its real layout. The To
   // field is as far above the message box as Gmail's is. Beside two drafts is an inbox row, whose address must not become a recipient.
   '/compose': `<!doctype html><body><div role="main"><span email="stranger@example.com">Stranger</span></div>

@@ -123,6 +123,18 @@ export async function signatureStatus(signatures, verificationKeys = []) {
   return failed || { status: 'unknown' };
 }
 
+// Checks a message that is signed but not encrypted.
+export async function verifySigned(armored, verificationKeys = []) {
+  let message;
+  try {
+    message = await openpgp.readCleartextMessage({ cleartextMessage: armored });
+  } catch (err) {
+    throw codedError('BAD_MESSAGE', `The signed text looks damaged: ${err.message}`);
+  }
+  const res = await openpgp.verify({ message, verificationKeys });
+  return { text: res.data, signature: await signatureStatus(res.signatures, verificationKeys) };
+}
+
 // Decrypts armored text or binary bytes. `format` is 'utf8' for text or
 // 'binary' for files and PGP/MIME payloads.
 export async function decryptMessage({ armored, binary }, key, verificationKeys = [], format = 'utf8') {

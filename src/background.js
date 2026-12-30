@@ -5,7 +5,7 @@ import { api } from './browser-api.js';
 import {
   decryptArmored, describeKey, unlockKey,
   readPublicKeys, describePublicKey, keyEmails, pickRecipientKeys, encryptText, signText,
-  decryptMessage, encryptBinary, createKey,
+  decryptMessage, encryptBinary, createKey, verifySigned,
 } from './pgp.js';
 import { extractPGP } from './pgp-blocks.js';
 import { toBase64, fromBase64 } from './bytes.js';
@@ -70,6 +70,12 @@ async function handleDecrypt({ armored, passphrase }) {
   if (!globalThis.__SIGNATURES__) return { plaintext: await decryptArmored(armored, key) };
   const { data, signature } = await decryptMessage({ armored }, key, await getVerificationKeys());
   return { plaintext: data, signature };
+}
+
+// No private key needed: checking a signature only takes public ones.
+async function handleVerify({ armored }) {
+  const { text, signature } = await verifySigned(armored, await getVerificationKeys());
+  return { plaintext: text, signature };
 }
 
 // Decrypts a file, or the encrypted.asc attachment of a PGP/MIME email. A
@@ -343,17 +349,24 @@ async function handleAskFrames(message, sender) {
   return { found: found === true };
 }
 
-async function handleFrameMessages({ messages, mime }, sender) {
+async function handleFrameMessages({ messages, mime, signed }, sender) {
   if (!sender.tab || !sender.frameId) return {};
-  await api.tabs.sendMessage(sender.tab.id, { type: 'frameMessages', frameId: sender.frameId, messages, ...(mime && { mime: true }) }, { frameId: 0 }).catch(() => {});
+  await api.tabs.sendMessage(sender.tab.id, { type: 'frameMessages', frameId: sender.frameId, messages, ...(mime && { mime: true }), ...(signed && { signed }) }, { frameId: 0 }).catch(() => {});
   return {};
 }
 
-async function handleFrameResults({ frameId, results }, sender) {
+async function handleFrameResults({ frameId, results, signed }, sender) {
   fromMainPage(sender);
   // The email may have been closed in the meantime.
-  await api.tabs.sendMessage(sender.tab.id, { type: 'showResults', results }, { frameId }).catch(() => {});
+  await api.tabs.sendMessage(sender.tab.id, { type: 'showResults', results, ...(signed && { signed }) }, { frameId }).catch(() => {});
   return {};
+}
+
+// Is there anything to open in an email frame? Decides whether to show the button.
+async function handleFramesHave(message, sender) {
+  fromMainPage(sender);
+  const found = await api.tabs.sendMessage(sender.tab.id, { type: 'haveMessages' }).catch(() => null);
+  return { found: typeof found === 'string' ? found : null };
 }
 
 const handlers = {
@@ -372,6 +385,8 @@ const handlers = {
     removePublicKey: handleRemovePublicKey,
   }),
   ...(globalThis.__PREVIEW__ && {
+    verify: handleVerify,
+    framesHave: handleFramesHave,
     encryptFile: handleEncryptFile,
     findKey: handleFindKey,
     createKey: handleCreateKey,

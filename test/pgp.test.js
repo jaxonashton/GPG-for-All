@@ -1,7 +1,8 @@
+import { extractSigned } from '../src/pgp-blocks.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as openpgp from 'openpgp';
-import { unlockKey, decryptArmored, describeKey } from '../src/pgp.js';
+import { unlockKey, decryptArmored, describeKey, signText, verifySigned } from '../src/pgp.js';
 import { extractPGP, splitSubject } from '../src/pgp-blocks.js';
 
 const PASS = 'correct horse battery staple';
@@ -67,7 +68,7 @@ test('finds nothing in plain text', () => {
 });
 
 // ---- encrypting and signing ----
-import { readPublicKeys, pickRecipientKeys, encryptText, signText, describePublicKey } from '../src/pgp.js';
+import { readPublicKeys, pickRecipientKeys, encryptText, describePublicKey } from '../src/pgp.js';
 
 const gen = (name, email) => openpgp.generateKey({
   type: 'ecc', curve: 'curve25519Legacy', userIDs: [{ name, email }], format: 'object',
@@ -215,4 +216,14 @@ test('a hidden subject is split from the text', () => {
   for (const text of ['Meet at noon', 'Subject: Plans\nMeet at noon', 'Hi\n\nSubject: Plans\n\n']) {
     assert.deepEqual(splitSubject(text), { subject: '', body: text });
   }
+});
+
+test('a signed-only message is found in page text and checked', async () => {
+  const { privateKey, publicKey } = await openpgp.generateKey({ type: 'ecc', curve: 'curve25519Legacy', userIDs: [{ name: 'Bob', email: 'bob@example.com' }], format: 'armored' });
+  const signed = await signText('First line\n\n-- dashed\nLast', await openpgp.readPrivateKey({ armoredKey: privateKey }));
+  const [block] = extractSigned(`Hi\r\n${signed}\r\nBye`);
+  const res = await verifySigned(block, [await openpgp.readKey({ armoredKey: publicKey })]);
+  assert.equal(res.text, 'First line\n\n-- dashed\nLast');
+  assert.equal(res.signature.status, 'valid');
+  assert.equal((await verifySigned(block)).signature.status, 'unknown');
 });

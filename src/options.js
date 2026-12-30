@@ -1,4 +1,7 @@
 import { api, send } from './browser-api.js';
+import { fromBase64, toBase64 } from './bytes.js';
+import { htmlToText } from './message-text.js';
+import { describeSignature } from './signature-text.js';
 
 const $ = (id) => document.getElementById(id);
 const status = $('status');
@@ -310,3 +313,43 @@ async function findKey(email) {
 }
 
 refresh();
+
+// Opens a file without going through an email page.
+function setUpOpenFile() {
+  const say = (text, isError) => { $('openstatus').textContent = text; $('openstatus').className = isError ? 'error' : 'ok'; };
+  const add = (tag, text) => {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    $('opened').appendChild(el);
+    return el;
+  };
+  // Never a real file type, so a saved attachment can't open as a page here.
+  const saveButton = (text, name, data) => add('button', text).addEventListener('click', () => {
+    const url = URL.createObjectURL(new Blob([fromBase64(data)], { type: 'application/octet-stream' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  });
+  $('openfile').addEventListener('change', () => { $('opened').replaceChildren(); say(''); });
+  $('openform').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('opened').replaceChildren();
+    const file = $('openfile').files[0];
+    if (file.size > 45 * 1024 * 1024) return say('Files up to 45 MB can be opened.', true);
+    say('Opening\u2026');
+    const data = toBase64(new Uint8Array(await file.arrayBuffer()));
+    const res = await send({ type: 'decryptAny', data, name: file.name, passphrase: $('openpass').value || undefined });
+    if (res.error) return say(res.error.message, true);
+    say(`Opened.${res.signature ? ` ${describeSignature(res.signature).text}` : ''}`);
+    if (res.kind !== 'mime') return saveButton(`Save ${res.name}`, res.name, res.data);
+    const { message } = res;
+    add('h3', message.subject || '(no subject)');
+    if (message.from) add('p', `From: ${message.from} (the sender wrote this line, so it doesn\u2019t prove who they are)`);
+    add('pre', message.text || (message.html ? htmlToText(message.html) : '') || '(empty message)');
+    for (const att of message.attachments) saveButton(`Save ${att.filename}`, att.filename, att.data);
+  });
+}
+
+if (globalThis.__PREVIEW__) setUpOpenFile();
