@@ -1,7 +1,7 @@
 // The email services the extension works with, and whether each is turned on.
 //
-// Gmail was here first, so its site access is part of the install and it starts
-// on. Every other service starts off, and in the store builds the browser asks
+// Gmail was here first, so it counts as on until a choice is made, and in the
+// store builds its site access is part of the install. Every other service starts off, and in the store builds the browser asks
 // for access to its sites when it's turned on. Adding a site to the install
 // itself would make Chrome turn the extension off for everyone who has it,
 // until they accept.
@@ -13,7 +13,7 @@ import { api } from './browser-api.js';
 import { OUTLOOK_COM_HOSTS, MICROSOFT365_HOSTS } from './outlook-hosts.js';
 
 export const SERVICES = [
-  { id: 'gmail', name: 'Gmail', builtIn: true },
+  { id: 'gmail', name: 'Gmail', builtIn: true, origins: ['https://mail.google.com/*'] },
   { id: 'icloud', name: 'iCloud Mail', origins: ['https://www.icloud.com/*', 'https://www-mail.icloud-sandbox.com/*'] },
   { id: 'outlook', name: 'Outlook.com / Hotmail / Live', origins: OUTLOOK_COM_HOSTS.map((host) => `https://${host}/*`) },
   // Was part of 'outlook' up to 2.2.0, so it follows that choice until made.
@@ -26,6 +26,16 @@ const needsAccess = (service) => globalThis.__STORE__ && !service.builtIn;
 async function chosen() {
   const { services = {} } = await api.storage.local.get('services');
   return (service) => services[service.id] ?? services[service.was] ?? Boolean(service.builtIn);
+}
+
+/**
+ * A new Safari install starts with nothing ticked: ticking is what makes Safari
+ * ask for access. Anyone with a key or a choice already saved is left alone.
+ */
+export async function startUnticked() {
+  if (globalThis.__STORE__) return;
+  const { services, privateKey } = await api.storage.local.get(['services', 'privateKey']);
+  if (!services && !privateKey) await api.storage.local.set({ services: { gmail: false } });
 }
 
 /** For content scripts: calls back with true or false now, and on every change. */
@@ -53,7 +63,7 @@ export async function listServices() {
  */
 export function requestAccess(id) {
   const service = SERVICES.find((s) => s.id === id);
-  if (service.builtIn) return Promise.resolve('yes');
+  if (globalThis.__STORE__ && service.builtIn) return Promise.resolve('yes');
   const refused = globalThis.__STORE__ ? 'no' : 'later';
   const answer = (allowed) => (allowed ? 'yes' : refused);
   const ask = api.permissions.request({ origins: service.origins });
