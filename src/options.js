@@ -1,4 +1,5 @@
 import { api, send } from './browser-api.js';
+import { requestConsent } from './consent.js';
 import { fromBase64, toBase64 } from './bytes.js';
 import { htmlToText } from './message-text.js';
 import { describeSignature } from './signature-text.js';
@@ -116,6 +117,8 @@ function setUpKeyFiles() {
 function setUpPublish() {
   const say = (text, isError) => { $('publishstatus').textContent = text; $('publishstatus').className = isError ? 'error' : 'ok'; };
   $('publish').addEventListener('click', async () => {
+    // Nothing may come before this: Firefox only asks straight after a click.
+    if (!(await requestConsent())) return say('Not published: Firefox wasn\'t allowed to send your name and address.', true);
     if (!window.confirm('Publish your public key to keys.openpgp.org? Once you confirm by email, anyone can find your key and the name on it by your email address. This is hard to take back.')) return;
     $('publish').disabled = true;
     say('Publishing\u2026');
@@ -224,7 +227,13 @@ if (globalThis.__COMPOSE__ || globalThis.__SIGNATURES__) {
 if (globalThis.__PREVIEW__) {
   $('findform').addEventListener('submit', (e) => {
     e.preventDefault();
-    findKey($('findemail').value.trim());
+    const email = $('findemail').value.trim();
+    // Nothing may come before this: Firefox only asks straight after a click.
+    requestConsent().then((allowed) => {
+      if (allowed) return findKey(email);
+      $('findstatus').textContent = 'Not searched: Firefox wasn\'t allowed to send the address.';
+      $('findstatus').className = 'error';
+    });
   });
   setUpCreate();
   setUpPublish();

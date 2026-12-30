@@ -12,6 +12,8 @@ const PASS = 'a long new passphrase';
 /**
  * page.run(fn, ...args) runs fn in the settings page; page.answer(accept)
  * answers its confirm box; page.setFile(selector, path) fills a file input.
+ * page.consent(allow), in Firefox only, answers its data permission prompt, and
+ * page.press(selector) is then a real click, which Firefox wants before asking.
  */
 export async function keyFlow(page, { downloads, until, check }) {
   const text = (id) => page.run((i) => document.getElementById(i).textContent, id);
@@ -47,8 +49,23 @@ export async function keyFlow(page, { downloads, until, check }) {
   await until('offer', async () => !(await hidden('havebackup')));
   await click('#havebackup');
   check('the reminder goes once the backup is confirmed', await until('backed up', () => hidden('unbacked')));
+  if (page.consent) {
+    // Nothing here may reach a server: refused first, and never confirmed.
+    await fill({ findemail: 'friend@example.com' });
+    await page.press('#findform button');
+    await page.consent(false);
+    check('refusing Firefox\'s prompt searches nothing', await says('findstatus', 'Not searched'));
+    await page.press('#publish');
+    await page.consent(false);
+    check('refusing Firefox\'s prompt publishes nothing', await says('publishstatus', 'Not published'));
+    const refused = await page.run(() => window.wrappedJSObject.browser.runtime.sendMessage(
+      window.wrappedJSObject.JSON.parse('{"type":"findKey","email":"friend@example.com"}')).then((r) => r.error?.code));
+    check('the background refuses to send without permission', refused === 'NO_CONSENT', refused);
+    await page.run(() => { document.getElementById('publishstatus').textContent = ''; });
+  }
   // Cancel only: a test must never publish to the real server.
-  await click('#publish');
+  await (page.press || click)('#publish');
+  await page.consent?.(true);
   await page.answer(false);
   check('offers to publish, and cancelling sends nothing', !(await hidden('publish')) && (await text('publishstatus')) === '');
 

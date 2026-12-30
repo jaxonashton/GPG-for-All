@@ -23,6 +23,7 @@ In Safari, Chrome and Firefox:
 5. Send yourself a PGP/MIME email with an attachment (Thunderbird can make one). In Gmail, **Decrypt** shows the subject, body and attachment, and **Save** downloads it. In iCloud Mail, Outlook and Yahoo Mail, download `encrypted.asc` when asked and choose it.
 6. In settings, create a new key in a spare browser profile. Save both backup files, remove the key, and restore it from the key file.
 7. Find a public key by email address, and one that doesn't exist. Add a pasted key, remove it, add it again.
+   In Firefox, the first search or publish asks for permission. Refusing sends nothing, and searching from Gmail says to allow it in settings first.
 8. Publish a throwaway key to keys.openpgp.org only if you accept that it stays public.
 9. In Gmail, write a message and use **Encrypt / Sign**: each of encrypt and sign, encrypt only, sign only. Hide the subject once. Send, then open each one.
 10. **Encrypt files and sign** with several files, attach the `.pgp` files and send. Download one and open it with **Open an encrypted file** in settings.

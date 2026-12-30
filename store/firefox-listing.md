@@ -38,7 +38,7 @@ HOW IT WORKS
 
 PRIVATE BY DESIGN
 • Your private key, passphrase and messages are never sent to us.
-• Nothing is looked up or published unless you ask. Finding a public key sends the address to its domain and keys.openpgp.org. Publishing sends your public key, with the name and address on it, to keys.openpgp.org.
+• Nothing is looked up or published unless you ask, and Firefox asks your permission first. Finding a public key sends the address to its domain and keys.openpgp.org. Publishing sends your public key, with the name and address on it, to keys.openpgp.org.
 • Sync is off unless you turn it on. It sends your email service choices and saved public keys through your browser account.
 • No account, ads, analytics or tracking.
 • It runs only on Gmail, and on iCloud Mail, Outlook and Yahoo Mail if you turn them on.
@@ -72,7 +72,7 @@ A support email is optional and would be public.
 ## Notes for reviewers
 
 ```text
-The add-on decrypts and checks PGP messages on mail.google.com, and on iCloud Mail, Outlook and Yahoo Mail if the user turns them on, and encrypts and signs in Gmail's compose window. For PGP/MIME email on Gmail, content.js fetches the open email's encrypted.asc attachment from Gmail itself. It contacts keys.openpgp.org or a domain's Web Key Directory only when the user searches for or publishes a key.
+The add-on decrypts and checks PGP messages on mail.google.com, and on iCloud Mail, Outlook and Yahoo Mail if the user turns them on, and encrypts and signs in Gmail's compose window. For PGP/MIME email on Gmail, content.js fetches the open email's encrypted.asc attachment from Gmail itself. It contacts keys.openpgp.org or a domain's Web Key Directory only when the user searches for or publishes a key. That sends an email address (and, when publishing, the name on the key), so the manifest lists personallyIdentifyingInfo as optional data collection, and the settings page asks for it at the first search or publish.
 
 BUILD: see BUILD-FIREFOX.md in the source package (npm ci, then npm run firefox). The bundled libraries are openpgp 6.3.3 and postal-mime 4.2.1, unmodified from npm.
 

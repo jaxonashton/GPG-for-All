@@ -59,7 +59,8 @@ async function buildForStore() {
       gecko: {
         id: 'gpg-for-gmail@jaxonashton.github.io', // permanent once published
         strict_min_version: '140.0', // first version that reads the line below
-        data_collection_permissions: { required: ['none'] },
+        // Only sent when the user looks a key up or publishes one: src/consent.js asks first.
+        data_collection_permissions: { required: ['none'], optional: ['personallyIdentifyingInfo'] },
       },
     };
   }

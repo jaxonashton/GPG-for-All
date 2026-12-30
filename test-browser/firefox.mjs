@@ -131,6 +131,16 @@ run: try {
     const element = async (selector) => Object.values((await cmd('WebDriver:FindElement', { using: 'css selector', value: selector })).value)[0];
     await keyFlow({
       run,
+      press: async (selector) => cmd('WebDriver:ElementClick', { id: await element(selector) }),
+      // The prompt only shows on the tab in front, and installing opened another.
+      consent: (allow) => until('permission prompt', () => inBrowser((yes) => {
+        const { gBrowser, PopupNotifications } = Services.wm.getMostRecentWindow('navigator:browser');
+        gBrowser.selectedTab = gBrowser.tabs.find((t) => t.linkedBrowser.currentURI.filePath === '/options.html');
+        const prompt = PopupNotifications.panel.querySelector('popupnotification');
+        const button = prompt && (yes ? prompt.button : prompt.secondaryButton);
+        button?.click();
+        return Boolean(button);
+      }, allow)),
       answer: (accept) => until('confirm box', async () => { await cmd(accept ? 'WebDriver:AcceptAlert' : 'WebDriver:DismissAlert'); return true; }),
       setFile: async (selector, path) => cmd('WebDriver:ElementSendKeys', { id: await element(selector), text: path }),
     }, { downloads, until, check });

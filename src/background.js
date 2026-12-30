@@ -13,6 +13,7 @@ import { looksLikeMime, parseMime } from './mime.js';
 import { checkForUpdate } from './update.js';
 import { sessionKey } from './session-key.js';
 import { findKeys, publishKey } from './key-lookup.js';
+import { checkConsent } from './consent.js';
 import { makeSync } from './sync.js';
 import { makeBackup, readBackup } from './backup.js';
 import { listServices, registerScripts, setService, startUnticked } from './services.js';
@@ -167,6 +168,7 @@ async function handleBackedUp() {
 // Lists the public half of your key on keys.openpgp.org. Publishing is hard to
 // take back, so a new key must be backed up first.
 async function handlePublishKey() {
+  await checkConsent();
   const { privateKey, unbackedKey } = await api.storage.local.get(['privateKey', 'unbackedKey']);
   if (!privateKey) throw codedError('NO_KEY', 'No private key has been added yet.');
   const key = await openpgp.readPrivateKey({ armoredKey: privateKey });
@@ -237,6 +239,7 @@ async function handleRemovePublicKey({ fingerprint }) {
 
 // Looks a key up online. Saving it is a separate step, once the user has seen it.
 async function handleFindKey({ email }) {
+  await checkConsent();
   const { keys, source, unreached } = await findKeys(email, (...args) => fetch(...args));
   const wanted = String(email).trim().toLowerCase();
   const saved = (await loadPublicKeys()).filter((k) => keyEmails(k).includes(wanted)).map((k) => k.getFingerprint());
