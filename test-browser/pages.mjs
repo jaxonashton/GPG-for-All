@@ -47,6 +47,9 @@ const pages = {
   '/real-mime-app': '<!doctype html><body>List<iframe sandbox="allow-same-origin allow-scripts" src="https://www-mail.icloud-sandbox.com/mime-message" width=800 height=400></iframe>',
   '/mime-message': '<!doctype html><body><p>...</p><div><img><div>version.asc</div><div>12 bytes</div></div><div><img><div>encrypted.asc</div><div>2 KB</div></div>',
   '/plain': '<!doctype html><body>Just a normal email',
+  // PGP text in a message being written, alone and as a quote under the received email.
+  '/drafting': `<!doctype html><body><div role="dialog"><input name="subjectbox" value="Plans"><div><div contenteditable="true" role="textbox">${email}</div></div></div>`,
+  '/replying': `<!doctype html><body><div role="main"><div id="received">${email}</div><div><input name="subjectbox" value="Re: Plans"><div contenteditable="true" role="textbox">${email}</div></div></div>`,
   // A guess at Outlook.com: the email is in the page itself, beside a list, and
   // single letters are shortcuts unless typed into one of the page's own fields.
   '/outlook': `<!doctype html><body><div role="listbox">-----BEGIN PGP MESSAGE----- hQEM</div><div role="document" aria-label="Message body">${email}</div>`,

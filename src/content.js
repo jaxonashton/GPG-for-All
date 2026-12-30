@@ -352,7 +352,8 @@ function findEncryptedElements() {
   const all = document.body.querySelectorAll('div, pre, td, blockquote, span, p');
   const hits = [];
   for (const el of all) {
-    if (el.closest(`#${HOST_ID}, [${DONE_ATTR}], [contenteditable="true"]`)) continue;
+    // Leave drafts alone: skip the editor, everything in it and everything around it.
+    if (el.closest(`#${HOST_ID}, [${DONE_ATTR}], [contenteditable="true"]`) || el.querySelector('[contenteditable="true"]')) continue;
     const text = el.textContent;
     if (!text.includes(BEGIN_MARKER) || !text.includes(END_MARKER)) continue;
     // iCloud folds quoted text away. It has no line breaks to read until it's shown.
