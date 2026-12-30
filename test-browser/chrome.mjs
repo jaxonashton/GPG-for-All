@@ -10,13 +10,15 @@ import { join, resolve } from 'node:path';
 import * as openpgp from 'openpgp';
 import { keyFlow } from './keys.mjs';
 import { CSP, EVIL, HOST_ID, PASS, bob, corsFor, me, pageFor, redirectFor, sealed } from './pages.mjs';
+import { signatureChecks } from './signatures.mjs';
 
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
 const PREVIEW = process.env.PREVIEW === '1';
 // Previews have the compose button too.
 const COMPOSE = PREVIEW || process.env.COMPOSE === '1';
-const BUILD = `build/chromium${PREVIEW ? '-preview' : COMPOSE ? '-compose' : ''}`;
+const SIGNATURES = process.env.SIGNATURES === '1';
+const BUILD = `build/chromium${PREVIEW ? '-preview' : COMPOSE ? '-compose' : SIGNATURES ? '-signatures' : ''}`;
 const offByDefault = ',outlook:false,yahoo:false';
 
 const profile = mkdtempSync(join(tmpdir(), 'gpgmail-'));
@@ -143,7 +145,7 @@ const click = (page, text) => each(page, function (t) { [...this.querySelectorAl
 const dialog = async (page) => (await each(page, function () { return this.querySelector('.dialog')?.textContent || ''; })).join('');
 const type = (page, text) => each(page, function (t) { const i = this.querySelector('input[type=password]'); if (i) i.value = t; }, text);
 
-try {
+run: try {
   // Nothing can click Chrome's permission prompt here, so this copy already has
   // the access that people grant when they turn a service on.
   const copy = join(profile, 'extension-under-test');
@@ -159,6 +161,23 @@ try {
   await until('settings', () => options.evaluate("document.getElementById('current').textContent.includes('No key saved')"));
   await options.evaluate(`document.getElementById('key').value=${JSON.stringify(me.privateKey)};document.querySelector('#form button').click()`);
   check('settings page saves a key', await until('save', () => options.evaluate("document.getElementById('current').textContent.includes('me@example.com')")));
+
+  if (SIGNATURES) {
+    let page;
+    await signatureChecks({
+      check, until,
+      addKey: async (key) => {
+        await options.evaluate(`document.getElementById('pubstatus').textContent='';document.getElementById('pubkey').value=${JSON.stringify(key)};document.querySelector('#pubform button').click()`);
+        return until('public key', () => options.evaluate("document.getElementById('pubform').offsetParent !== null && document.getElementById('pubstatus').textContent"));
+      },
+      visit: async (url) => { page = await open(url, mock); await until('button', async () => (await buttons(page)).includes(true)); },
+      click: (text) => click(page, text),
+      dialog: () => dialog(page),
+      typePassphrase: (text) => type(page, text),
+      boxes: () => page.evaluate("[...document.querySelectorAll('[data-gpgmail-decrypted]')].map((b) => `${b.firstChild.textContent} ${b.style.borderLeftColor}`)"),
+    });
+    break run;
+  }
 
   // Chrome turns an extension off after an update that adds to this list.
   const built = readFileSync(`${BUILD}/manifest.json`, 'utf8');

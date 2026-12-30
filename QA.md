@@ -26,4 +26,13 @@ In Safari, Chrome and Firefox:
 8. Turn on Outlook in the settings, then repeat step 3 on Outlook.com and, if you have one, a Microsoft 365 account.
 9. In Yahoo Mail and Outlook, open the PGP/MIME test email, download `encrypted.asc` and choose it.
 
+When signature checks are released, or to try them first in a `GPGMAIL_SIGNATURES=1` build, use two throwaway keys that aren't yours:
+
+10. In settings, add one public key. It's listed. Remove it, then add it again.
+11. In Gmail, decrypt a message signed with that key. **Signature check** shows the right name and fingerprint.
+12. Decrypt an unsigned message, then one signed with the key you didn't add. It says "Not signed", then that the key is not in your settings.
+13. Revoke the added key and add the revoked copy in settings. It says the key was updated. The signed message now shows a red warning, in the text too.
+14. Open a signed PGP/MIME email whose From address isn't on the signer's key. It warns that they differ.
+15. Repeat step 11 in iCloud Mail, Outlook and Yahoo Mail.
+
 Also try any feature that is new in this release on the real site.

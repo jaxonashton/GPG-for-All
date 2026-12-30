@@ -19,6 +19,7 @@ export async function parseMime(bytes) {
   return {
     subject: email.subject || '',
     from: format(email.from),
+    fromAddress: email.from?.address || '',
     to: (email.to || []).map(format).filter(Boolean),
     cc: (email.cc || []).map(format).filter(Boolean),
     date: email.date || '',

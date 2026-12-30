@@ -11,8 +11,8 @@
 # Set GPGMAIL_PREVIEW=1 to turn on unfinished features, for testing only.
 set -e
 
-if [ "$GPGMAIL_PREVIEW" = "1" ] && { [ "$1" = "--zip" ] || [ "$1" = "--dmg" ]; }; then
-  echo "Test builds can't be packaged for release. Unset GPGMAIL_PREVIEW." >&2
+if { [ "$GPGMAIL_PREVIEW" = "1" ] || [ "$GPGMAIL_COMPOSE" = "1" ] || [ "$GPGMAIL_SIGNATURES" = "1" ]; } && { [ "$1" = "--zip" ] || [ "$1" = "--dmg" ]; }; then
+  echo "Test builds can't be packaged for release. Unset GPGMAIL_PREVIEW, GPGMAIL_COMPOSE and GPGMAIL_SIGNATURES." >&2
   exit 1
 fi
 cd "$(dirname "$0")/.."
@@ -29,7 +29,7 @@ OUT=build
 # app and never share its saved key.
 NAME=GPGmail
 ID=local.gpgmail
-if [ "$GPGMAIL_PREVIEW" = "1" ] || [ "$GPGMAIL_COMPOSE" = "1" ]; then
+if [ "$GPGMAIL_PREVIEW" = "1" ] || [ "$GPGMAIL_COMPOSE" = "1" ] || [ "$GPGMAIL_SIGNATURES" = "1" ]; then
   NAME="GPGmail test"
   ID=local.gpgmail.test
 fi

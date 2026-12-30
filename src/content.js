@@ -14,6 +14,7 @@ import { fromBase64 } from './bytes.js';
 import { watchService } from './services.js';
 import { OUTLOOK_HOSTS } from './outlook-hosts.js';
 import { extractPGP, BEGIN_MARKER, END_MARKER } from './pgp-blocks.js';
+import { describeSignature, isBadSignature } from './signature-text.js';
 
 const HOST_ID = 'gpgmail-ui-host';
 const DONE_ATTR = 'data-gpgmail-decrypted';
@@ -58,7 +59,8 @@ shadow.innerHTML = `
     .dialog .att button { font: 600 12px -apple-system, system-ui, sans-serif; padding: 4px 10px;
       border-radius: 4px; border: 1px solid #bbb; background: #fff; cursor: pointer; }
     .dialog label.inline { display: flex; gap: 6px; align-items: center; }
-    .dialog .sig-ok { color: #1e8e3e; } .dialog .sig-bad { color: #c5221f; }
+    .dialog .sig-ok, .dialog .sig-bad, .dialog .sig-none { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .dialog .sig-ok { color: #1e8e3e; } .dialog .sig-bad { color: #c5221f; } .dialog .sig-none { color: #5f6368; }
     .buttons { display: flex; justify-content: flex-end; gap: 8px; }
     .buttons button { font: 600 13px -apple-system, system-ui, sans-serif; padding: 7px 14px;
       border-radius: 4px; border: 1px solid #bbb; background: #fff; cursor: pointer; }
@@ -472,7 +474,7 @@ async function decryptPage() {
   const inFrames = !IS_GMAIL && (await send({ type: 'askFrames' })).found;
   const seeMore = IS_GMAIL ? '' : IS_OUTLOOK || IS_YAHOO ? ' If part of the email is folded away, open it first.'
     : ' If part of the email is folded away, click See More first.';
-  const state = { showsMime: !IS_GMAIL && showsMimeAttachment() };
+  const state = { showsMime: !IS_GMAIL && showsMimeAttachment(), checked: [] };
   if (elements.length === 0 && attachments.length === 0 && !inFrames && !state.showsMime) {
     const choose = await confirm('Nothing to decrypt',
       `No PGP message found on this page.${seeMore} If the email came with an attachment called encrypted.asc${globalThis.__PREVIEW__ ? ' or a .pgp file' : ''}, download it and choose it here.`,
@@ -480,6 +482,15 @@ async function decryptPage() {
     if (choose) await decryptFileFlow(state);
     return;
   }
+  try {
+    await decryptFound(elements, attachments, inFrames, state);
+  } finally {
+    // Also after a cancel: whatever was already decrypted gets its result.
+    if (globalThis.__SIGNATURES__ && state.checked.length) await showSignatures(state.checked);
+  }
+}
+
+async function decryptFound(elements, attachments, inFrames, state) {
   for (const el of elements) {
     const results = await decryptBlocks(extractPGP(el.innerText), state);
     if (!results) return;
@@ -510,9 +521,45 @@ async function decryptBlocks(blocks, state) {
       }
       return null;
     }
+    if (globalThis.__SIGNATURES__ && res.signature) state.checked.push(res);
     results.push(res);
   }
   return results;
+}
+
+// One entry for each decrypted message, told apart by how its text starts.
+function showSignatures(results) {
+  return openDialog((dialog, close) => {
+    dialog.classList.add('wide');
+    const h = document.createElement('h2');
+    h.textContent = 'Signature check';
+    dialog.appendChild(h);
+    for (const { plaintext, signature } of results) {
+      if (results.length > 1) {
+        const which = document.createElement('p');
+        which.className = 'meta';
+        const start = plaintext.trim().replace(/\s+/g, ' ');
+        which.textContent = `Message starting \u201c${start.slice(0, 60)}${start.length > 60 ? '\u2026' : ''}\u201d`;
+        dialog.appendChild(which);
+      }
+      dialog.appendChild(signatureLine(signature));
+    }
+    if (results.some((r) => r.signature.status === 'valid')) {
+      const p = document.createElement('p');
+      p.className = 'from-note';
+      p.textContent = 'Check that the signer is who you expected. It is not compared with the sender your mail app shows.';
+      dialog.appendChild(p);
+    }
+    addButtons(dialog, [['Close', true, () => close(true)]]);
+  });
+}
+
+function signatureLine(signature) {
+  const { tone, text } = describeSignature(signature);
+  const p = document.createElement('p');
+  p.className = `sig-${tone}`;
+  p.textContent = text;
+  return p;
 }
 
 // ---- Emails in frames (iCloud) ----
@@ -648,7 +695,8 @@ async function decryptData(data, name, state) {
     await showDecryptedMessage(res);
   } else {
     saveBytes(res.name, res.data);
-    await showMessage('File decrypted', `Saved ${res.name} to your Downloads folder.${signatureNote(res.signature)}`);
+    const note = globalThis.__SIGNATURES__ && res.signature ? ` ${describeSignature(res.signature).text}` : '';
+    await showMessage('File decrypted', `Saved ${res.name} to your Downloads folder.${note}`);
   }
   return true;
 }
@@ -688,14 +736,6 @@ function saveBytes(name, base64) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-function signatureNote(sig) {
-  if (!sig) return '';
-  if (sig.status === 'valid') return ` Signed by ${sig.signer || 'a key you have saved'}.`;
-  if (sig.status === 'unknown') return ' Signed, but the sender\u2019s public key is not in your settings, so it could not be checked.';
-  if (sig.status === 'invalid') return ' WARNING: the signature is invalid.';
-  return '';
-}
-
 function htmlToText(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html'); // inert: nothing runs or loads
   doc.querySelectorAll('script, style').forEach((n) => n.remove());
@@ -723,13 +763,7 @@ function showDecryptedMessage({ message, signature }) {
       p.textContent = 'Whoever wrote this email also wrote the From line above, so it doesn\u2019t prove who sent it.';
       dialog.appendChild(p);
     }
-    const note = signatureNote(signature).trim();
-    if (note) {
-      const p = document.createElement('p');
-      p.className = signature.status === 'valid' ? 'sig-ok' : 'sig-bad';
-      p.textContent = note;
-      dialog.appendChild(p);
-    }
+    if (globalThis.__SIGNATURES__ && signature) dialog.appendChild(signatureLine(signature));
     const body = document.createElement('pre');
     body.className = 'body';
     // Always plain text: a message can't run scripts or load images here.
@@ -820,10 +854,13 @@ function findBlockRanges(el) {
 function resultBox(res) {
   const box = document.createElement('div');
   box.setAttribute(DONE_ATTR, '');
-  box.style.cssText = 'border-left:3px solid ' + (res.error ? '#c5221f' : '#1e8e3e') + ';padding:4px 0 4px 12px;margin:4px 0;';
+  const warn = globalThis.__SIGNATURES__ && isBadSignature(res.signature);
+  const color = res.error || warn ? '#c5221f' : '#1e8e3e';
+  box.style.cssText = `border-left:3px solid ${color};padding:4px 0 4px 12px;margin:4px 0;`;
   const label = document.createElement('div');
-  label.style.cssText = 'font:600 12px system-ui,sans-serif;margin-bottom:6px;color:' + (res.error ? '#c5221f' : '#1e8e3e');
-  label.textContent = res.error ? `Could not decrypt: ${res.error.message}` : `Decrypted with GPG for Gmail${res.signature ? `.${signatureNote(res.signature)}` : ''}`;
+  label.style.cssText = `font:600 12px system-ui,sans-serif;margin-bottom:6px;color:${color}`;
+  label.textContent = res.error ? `Could not decrypt: ${res.error.message}`
+    : `Decrypted with GPG for Gmail${warn ? '. WARNING: do not trust its signature.' : ''}`;
   box.appendChild(label);
   if (!res.error) {
     const pre = document.createElement('pre');

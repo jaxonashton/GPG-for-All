@@ -67,7 +67,7 @@ async function getVerificationKeys() {
 
 async function handleDecrypt({ armored, passphrase }) {
   const key = await getDecryptionKey(passphrase);
-  if (!globalThis.__PREVIEW__) return { plaintext: await decryptArmored(armored, key) };
+  if (!globalThis.__SIGNATURES__) return { plaintext: await decryptArmored(armored, key) };
   const { data, signature } = await decryptMessage({ armored }, key, await getVerificationKeys());
   return { plaintext: data, signature };
 }
@@ -85,15 +85,25 @@ async function handleDecryptAny({ data, name = '', passphrase }) {
     if (!block) throw codedError('BAD_MESSAGE', 'Could not find a complete PGP message in that file.');
     input = { armored: block };
   }
-  const res = await decryptMessage(input, key, globalThis.__PREVIEW__ ? await getVerificationKeys() : [], 'binary');
+  const res = await decryptMessage(input, key, globalThis.__SIGNATURES__ ? await getVerificationKeys() : [], 'binary');
   if (looksLikeMime(res.data, name)) {
     const message = await parseMime(res.data);
-    return globalThis.__PREVIEW__ ? { kind: 'mime', message, signature: res.signature } : { kind: 'mime', message };
+    if (!globalThis.__SIGNATURES__) return { kind: 'mime', message };
+    return { kind: 'mime', message, signature: compareSender(res.signature, message.fromAddress) };
   }
   // Decrypting other files is a separate feature.
   if (!globalThis.__PREVIEW__) throw codedError('NOT_MIME', 'That file is not an encrypted email. Choose the encrypted.asc file that came with the email.');
   const fallback = name.replace(/\.(pgp|gpg|asc)$/i, '') || 'decrypted-file';
-  return { kind: 'file', name: res.filename || fallback, data: toBase64(res.data), signature: res.signature };
+  const signature = globalThis.__SIGNATURES__ ? res.signature : undefined;
+  return { kind: 'file', name: res.filename || fallback, data: toBase64(res.data), signature };
+}
+
+// Flags a good signature from a key that isn't for the address in the email's
+// own From line. A key with no address can't be compared.
+function compareSender(signature, from) {
+  if (signature.status !== 'valid' || !from || !signature.emails?.length) return signature;
+  if (signature.emails.includes(from.toLowerCase())) return signature;
+  return { ...signature, mismatch: from };
 }
 
 async function handleSaveKey({ privateKey, passphrase, rememberPassphrase, replace }) {
@@ -176,21 +186,28 @@ async function handleListPublicKeys() {
   return { keys: (await loadPublicKeys()).map(describePublicKey) };
 }
 
+// A newer copy of a saved key is merged into it, so a revocation or a new expiry
+// date takes effect. Merging only adds: an old copy can't undo a revocation.
 async function handleAddPublicKeys({ armored }) {
   const incoming = await readPublicKeys(armored);
-  const existing = await loadPublicKeys();
-  const have = new Set(existing.map((k) => k.getFingerprint()));
-  const stored = existing.map((k) => k.armor());
+  const saved = new Map((await loadPublicKeys()).map((k) => [k.getFingerprint(), k]));
   const added = [];
+  const updated = [];
   for (const key of incoming) {
-    if (have.has(key.getFingerprint())) continue;
-    have.add(key.getFingerprint());
-    stored.push(key.armor());
-    added.push(key);
+    const old = saved.get(key.getFingerprint());
+    if (!old) {
+      saved.set(key.getFingerprint(), key);
+      added.push(key);
+      continue;
+    }
+    const merged = await old.update(key);
+    if (merged.armor() === old.armor()) continue;
+    saved.set(key.getFingerprint(), merged);
+    updated.push(merged);
   }
-  await api.storage.local.set({ publicKeys: stored });
-  const problem = globalThis.__PREVIEW__ ? await copyOut(() => sync.pushKeys(added)) : {};
-  return { ...(await handleListPublicKeys()), added: added.length, ...problem };
+  await api.storage.local.set({ publicKeys: [...saved.values()].map((k) => k.armor()) });
+  const problem = globalThis.__PREVIEW__ ? await copyOut(() => sync.pushKeys([...added, ...updated])) : {};
+  return { ...(await handleListPublicKeys()), added: added.length, updated: updated.length, ...problem };
 }
 
 async function handleRemovePublicKey({ fingerprint }) {
@@ -348,6 +365,8 @@ const handlers = {
   ...(globalThis.__COMPOSE__ && {
     encrypt: handleEncrypt,
     sign: handleSign,
+  }),
+  ...((globalThis.__COMPOSE__ || globalThis.__SIGNATURES__) && {
     listPublicKeys: handleListPublicKeys,
     addPublicKeys: handleAddPublicKeys,
     removePublicKey: handleRemovePublicKey,

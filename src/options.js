@@ -189,11 +189,13 @@ $('pubform').addEventListener('submit', async (e) => {
     return;
   }
   $('pubkey').value = '';
-  showPubStatus(res.added ? `Added ${res.added} key${res.added === 1 ? '' : 's'}.` : 'Already saved.');
+  const count = (n) => `${n} key${n === 1 ? '' : 's'}`;
+  const done = [res.added && `Added ${count(res.added)}.`, res.updated && `Updated ${count(res.updated)}.`].filter(Boolean);
+  showPubStatus(done.join(' ') || 'Already saved.');
   showPublicKeys(res.keys);
 });
 
-if (globalThis.__COMPOSE__) {
+if (globalThis.__COMPOSE__ || globalThis.__SIGNATURES__) {
   send({ type: 'listPublicKeys' }).then((res) => { if (!res.error) showPublicKeys(res.keys); });
 }
 

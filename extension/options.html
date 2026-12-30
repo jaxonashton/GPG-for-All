@@ -90,9 +90,9 @@
   </form>
   <p id="status"></p>
 
-  <div data-compose hidden>
-  <h1>Recipients' public keys</h1>
-  <p class="hint">To encrypt an email, GPG for Gmail needs the recipient's public key. Saved keys stay on this computer<span data-preview="on" hidden> unless you turn on sync</span>. Nothing is looked up online<span data-preview="on" hidden> unless you search</span>.</p>
+  <div data-public-keys hidden>
+  <h1>Other people's public keys</h1>
+  <p class="hint"><span data-signatures hidden>Used to check who signed a message you decrypt. </span><span data-compose hidden>Needed to encrypt an email to them. </span>Saved keys stay on this computer<span data-preview="on" hidden> unless you turn on sync</span>. Nothing is looked up online<span data-preview="on" hidden> unless you search</span>.</p>
   <div data-preview="on" hidden>
   <form id="findform">
     <label for="findemail">Find a key by email address</label>
