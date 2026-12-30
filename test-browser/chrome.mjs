@@ -265,6 +265,21 @@ run: try {
   const gmailPlain = await open('https://mail.google.com/plain', mock);
   check('Gmail still always shows its button', await until('gmail plain', async () => (await buttons(gmailPlain)).includes(true)));
   check('Gmail and iCloud put the button in the same place', (await corner(gmailPlain)) === icloudCorner);
+  const editor = "document.querySelector('[role=textbox]').innerHTML";
+  const drafting = await open('https://mail.google.com/drafting', mock);
+  await until('drafting button', async () => (await buttons(drafting)).includes(true));
+  const written = await drafting.evaluate(editor);
+  await click(drafting, 'Decrypt');
+  await until('drafting result', async () => (await dialog(drafting)).includes('Nothing to decrypt') || (await drafting.evaluate('document.body.innerText')).includes('Secret one'));
+  check('Decrypt leaves a draft alone', (await drafting.evaluate(editor)) === written && (await dialog(drafting)).includes('Nothing to decrypt'));
+  const replying = await open('https://mail.google.com/replying', mock);
+  await until('replying button', async () => (await buttons(replying)).includes(true));
+  const quoted = await replying.evaluate(editor);
+  await click(replying, 'Decrypt');
+  await until('replying result', async () => (await replying.evaluate('document.body.innerText')).includes('Secret one'));
+  check('decrypts the received email, not the quote in the reply', (await replying.evaluate(editor)) === quoted
+    && (await replying.evaluate("document.querySelector('#received').innerText")).includes('Secret one')
+    && (await replying.evaluate("document.querySelector('[name=subjectbox]').value")) === 'Re: Plans');
   const gmailFrames = await open('https://mail.google.com/mail/', mock);
   await until('gmail frames', async () => (await gmailFrames.evaluate(inner)).includes('Hi there'));
   await until('gmail frames button', async () => (await buttons(gmailFrames)).length > 0);

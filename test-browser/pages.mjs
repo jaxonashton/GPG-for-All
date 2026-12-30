@@ -76,6 +76,9 @@ const pages = {
   // A reply under a received email, with the quoted text folded away.
   '/reply': `<!doctype html><body><div role="main"><div data-message-id="1"><span email="stranger@example.com">Stranger</span><div>Earlier</div></div>
 <div id="one"><div><span email="bob@example.com">Bob</span></div><div><div contenteditable="true" role="textbox">Reply</div></div><div role="button" aria-label="Show trimmed content">...</div></div></div>`,
+  // PGP text in a message being written, alone and as a quote under the received email.
+  '/drafting': `<!doctype html><body><div role="dialog"><input name="subjectbox" value="Plans"><div><div contenteditable="true" role="textbox">${email}</div></div></div>`,
+  '/replying': `<!doctype html><body><div role="main"><div id="received">${email}</div><div><input name="subjectbox" value="Re: Plans"><div contenteditable="true" role="textbox">${email}</div></div></div>`,
   // A guess at Outlook.com: the email is in the page itself, beside a list, and
   // single letters are shortcuts unless typed into one of the page's own fields.
   '/outlook': `<!doctype html><body><div role="listbox">-----BEGIN PGP MESSAGE----- hQEM</div><div role="document" aria-label="Message body">${email}</div>`,
