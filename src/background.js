@@ -124,20 +124,27 @@ async function handleListPublicKeys() {
   return { keys: (await loadPublicKeys()).map(describePublicKey) };
 }
 
+// A newer copy of a saved key is merged into it, so a revocation or a new expiry
+// date takes effect. Merging only adds: an old copy can't undo a revocation.
 async function handleAddPublicKeys({ armored }) {
   const incoming = await readPublicKeys(armored);
-  const existing = await loadPublicKeys();
-  const have = new Set(existing.map((k) => k.getFingerprint()));
-  const stored = existing.map((k) => k.armor());
+  const saved = new Map((await loadPublicKeys()).map((k) => [k.getFingerprint(), k]));
   let added = 0;
+  let updated = 0;
   for (const key of incoming) {
-    if (have.has(key.getFingerprint())) continue;
-    have.add(key.getFingerprint());
-    stored.push(key.armor());
-    added++;
+    const old = saved.get(key.getFingerprint());
+    if (!old) {
+      saved.set(key.getFingerprint(), key);
+      added++;
+      continue;
+    }
+    const merged = await old.update(key);
+    if (merged.armor() === old.armor()) continue;
+    saved.set(key.getFingerprint(), merged);
+    updated++;
   }
-  await api.storage.local.set({ publicKeys: stored });
-  return { ...(await handleListPublicKeys()), added };
+  await api.storage.local.set({ publicKeys: [...saved.values()].map((k) => k.armor()) });
+  return { ...(await handleListPublicKeys()), added, updated };
 }
 
 async function handleRemovePublicKey({ fingerprint }) {

@@ -86,6 +86,28 @@ test('a signature made after the key expired is not accepted', async () => {
   assert.equal((await signatureStatus([{ keyID: key.getKeyID(), verified: failed }], [key])).status, 'invalid');
 });
 
+test('a revoked copy of a saved key takes effect, and an old copy cannot undo it', async () => {
+  const erin = await generate('erin', 'object');
+  const armored = await openpgp.encrypt({
+    message: await openpgp.createMessage({ text: 'hi' }),
+    encryptionKeys: await openpgp.readKey({ armoredKey: me.publicKey }),
+    signingKeys: erin.privateKey,
+  });
+  const original = erin.publicKey.armor();
+  const revoked = (await openpgp.revokeKey({ key: erin.privateKey, format: 'object' })).publicKey.armor();
+  const add = async (key) => {
+    const { added, updated, keys } = await call({ type: 'addPublicKeys', armored: key });
+    return { added, updated, saved: keys.filter((k) => k.userIDs[0].startsWith('erin')).length };
+  };
+  assert.deepEqual(await add(original), { added: 1, updated: 0, saved: 1 });
+  assert.deepEqual(await add(original), { added: 0, updated: 0, saved: 1 });
+  assert.equal((await check(armored)).status, 'valid');
+  assert.deepEqual(await add(revoked), { added: 0, updated: 1, saved: 1 });
+  assert.equal((await check(armored)).status, 'revoked');
+  assert.deepEqual(await add(original), { added: 0, updated: 0, saved: 1 });
+  assert.equal((await check(armored)).status, 'revoked');
+});
+
 test('a revoked key is reported as revoked', async () => {
   const carol = await generate('carol', 'object');
   const armored = await openpgp.encrypt({

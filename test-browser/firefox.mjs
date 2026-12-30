@@ -133,7 +133,7 @@ run: try {
       check, until,
       addKey: async (key) => {
         await run((k) => { document.getElementById('pubstatus').textContent = ''; document.getElementById('pubkey').value = k; document.querySelector('#pubform button').click(); }, key);
-        return until('public key', () => run(() => document.getElementById('pubstatus').textContent.startsWith('Added') && document.getElementById('pubform').offsetParent !== null));
+        return until('public key', () => run(() => document.getElementById('pubform').offsetParent !== null && document.getElementById('pubstatus').textContent));
       },
       visit: async (url) => { await go(url); await until('button', async () => (await button())?.shown); },
       click, dialog, typePassphrase: type,

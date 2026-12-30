@@ -125,7 +125,7 @@ run: try {
       check, until,
       addKey: async (key) => {
         await options.evaluate(`document.getElementById('pubstatus').textContent='';document.getElementById('pubkey').value=${JSON.stringify(key)};document.querySelector('#pubform button').click()`);
-        return until('public key', () => options.evaluate("document.getElementById('pubstatus').textContent.startsWith('Added') && document.getElementById('pubform').offsetParent !== null"));
+        return until('public key', () => options.evaluate("document.getElementById('pubform').offsetParent !== null && document.getElementById('pubstatus').textContent"));
       },
       visit: async (url) => { page = await open(url, mock); await until('button', async () => (await buttons(page)).includes(true)); },
       click: (text) => click(page, text),

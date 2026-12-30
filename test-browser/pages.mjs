@@ -23,7 +23,7 @@ export const sealed = await openpgp.encrypt({
 const generate = (name) => openpgp.generateKey({ type: 'ecc', curve: 'curve25519Legacy', userIDs: [{ name, email: `${name}@example.com` }], format: 'object' });
 const [bobKey, carolKey, daveKey] = await Promise.all(['bob', 'carol', 'dave'].map(generate));
 export const bob = { publicKey: bobKey.publicKey.armor(), fingerprint: bobKey.publicKey.getFingerprint().toUpperCase() };
-export const carol = { revoked: (await openpgp.revokeKey({ key: carolKey.privateKey, format: 'object' })).publicKey.armor() };
+export const carol = { publicKey: carolKey.publicKey.armor(), revoked: (await openpgp.revokeKey({ key: carolKey.privateKey, format: 'object' })).publicKey.armor() };
 const signed = async (text, signer) => openpgp.encrypt({
   message: await openpgp.createMessage({ text }),
   encryptionKeys: await openpgp.readKey({ armoredKey: me.publicKey }),

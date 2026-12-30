@@ -3,7 +3,8 @@
 import { PASS, bob, carol } from './pages.mjs';
 
 export async function signatureChecks({ check, until, addKey, visit, click, dialog, typePassphrase, boxes }) {
-  check('settings page takes public keys', await addKey(bob.publicKey) && await addKey(carol.revoked));
+  check('settings page takes public keys', await addKey(bob.publicKey) && await addKey(carol.publicKey));
+  check('a revoked copy updates the saved key', (await addKey(carol.revoked)).includes('Updated 1 key.'));
 
   await visit('https://mail.google.com/signed');
   await click('Decrypt');
