@@ -68,11 +68,13 @@ function showKeyExtras(res) {
   $('copypublic').hidden = !res.key;
   $('copyhint').hidden = !res.key;
   $('unbacked').hidden = !res.unbacked;
+  $('publish').hidden = $('publishhint').hidden = !res.key || res.unbacked;
   $('keyfileform').hidden = !res.key;
   // Files fetched for an earlier key mustn't stay on offer.
   if (shownKey !== (res.key?.fingerprint || '')) {
     $('keyfiles').replaceChildren();
     $('keyfilestatus').textContent = '';
+    $('publishstatus').textContent = '';
   }
   shownKey = res.key?.fingerprint || '';
 }
@@ -107,6 +109,22 @@ function setUpKeyFiles() {
     if (!file) return;
     if (file.size > 1024 * 1024) return showStatus('That file is too big to be a key.', true);
     $('key').value = await file.text();
+  });
+}
+
+function setUpPublish() {
+  const say = (text, isError) => { $('publishstatus').textContent = text; $('publishstatus').className = isError ? 'error' : 'ok'; };
+  $('publish').addEventListener('click', async () => {
+    if (!window.confirm('Publish your public key to keys.openpgp.org? Once you confirm by email, anyone can find your key and the name on it by your email address. This is hard to take back.')) return;
+    $('publish').disabled = true;
+    say('Publishing\u2026');
+    const res = await send({ type: 'publishKey' });
+    $('publish').disabled = false;
+    if (res.error) return say(res.error.message, true);
+    say([
+      res.sent.length && `Check ${res.sent.join(', ')} for an email from keys.openpgp.org, and open its link to finish.`,
+      res.published.length && `Already listed for ${res.published.join(', ')}.`,
+    ].filter(Boolean).join(' '));
   });
 }
 
@@ -208,6 +226,7 @@ if (globalThis.__PREVIEW__) {
     findKey($('findemail').value.trim());
   });
   setUpCreate();
+  setUpPublish();
   setUpKeyFiles();
   setUpBackup();
 }

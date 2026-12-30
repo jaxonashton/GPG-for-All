@@ -1,6 +1,7 @@
 // Finds someone's public key online, only when the user asks. First the Web Key
 // Directory (WKD) on the address's own domain, then keys.openpgp.org.
 // Nothing here saves a key: the user checks it and saves it.
+// Also publishes your own public key to keys.openpgp.org.
 import * as openpgp from 'openpgp';
 
 const KEYSERVER = 'https://keys.openpgp.org';
@@ -102,6 +103,51 @@ export async function findKeys(email, fetchFn) {
     }
   }
   return { keys, source: 'keys.openpgp.org', unreached };
+}
+
+async function post(fetchFn, path, body) {
+  let res;
+  try {
+    res = await fetchFn(`${KEYSERVER}/vks/v1/${path}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', signal: AbortSignal.timeout(20000),
+    });
+  } catch {
+    throw codedError('PUBLISH_FAILED', 'Could not reach keys.openpgp.org. Check your connection and try again.');
+  }
+  if (res.status === 429) throw codedError('PUBLISH_FAILED', 'keys.openpgp.org is getting too many requests. Wait a minute and try again.');
+  const answer = await res.json().catch(() => null);
+  if (!res.ok || !answer?.status || !answer.token) {
+    throw codedError('PUBLISH_FAILED', `keys.openpgp.org did not accept the key (${answer?.error || `error ${res.status}`}).`);
+  }
+  return answer;
+}
+
+// keys.openpgp.org runs Hagrid, which answers with addresses in lowercase and
+// domains in their ASCII (punycode) form, however they are written on the key.
+function hagridAddress(email) {
+  const at = email.lastIndexOf('@');
+  let domain = email.slice(at + 1);
+  try {
+    domain = new URL(`http://${domain}`).hostname;
+  } catch { /* not a domain name: compare it as written */ }
+  return `${email.slice(0, at)}@${domain}`.toLowerCase();
+}
+
+/**
+ * Uploads a public key, then asks the server to email a confirmation link to
+ * each address that isn't listed yet. Returns { sent, published }: the
+ * addresses that were emailed, and those already listed.
+ */
+export async function publishKey(publicKey, emails, fetchFn) {
+  const { token, status } = await post(fetchFn, 'upload', { keytext: publicKey });
+  const ours = new Set(emails.map(hagridAddress));
+  const having = (...states) => Object.keys(status).filter((email) => ours.has(hagridAddress(email)) && states.includes(status[email]));
+  const published = having('published');
+  const sent = having('unpublished', 'pending');
+  if (sent.length) await post(fetchFn, 'request-verify', { token, addresses: sent });
+  else if (!published.length) throw codedError('PUBLISH_FAILED', 'keys.openpgp.org will not list this key. It may be revoked.');
+  return { sent, published };
 }
 
 function codedError(code, message) {
