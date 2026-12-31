@@ -4,9 +4,35 @@ What each build of GPG for Gmail added, improved and fixed. Newest first.
 
 This file and the [changelog page](https://jaxonashton.github.io/apps/gpg-for-gmail/changelog) update themselves. See [Development](README.md#changelog) for how.
 
-<!-- changelog:through e85dfab07c14937fe4d9937b7a0e41803a70ee4b -->
+<!-- changelog:through 7706e445ee464f405f22bb476980741375a54d72 -->
 
 ## Unreleased
+
+### New
+
+- Encrypt and sign email from Gmail's compose window, with the subject hidden if you like.
+- Encrypt files to attach to an email.
+- Create a GPG key, back it up, and publish your public key.
+- Find other people's public keys by email address.
+- Check who signed a message.
+- Back up your settings, and sync them in Chrome and Firefox.
+
+### Improved
+
+- Settings now warn that a saved passphrase is stored unencrypted.
+- Microsoft 365 has its own checkbox in settings, and Outlook is now listed as Outlook.com / Hotmail / Live.
+- The Decrypt button appears only when there is something to open.
+- A redesigned settings page.
+- In Safari, ticking an email service now asks for access to its sites.
+- In Safari, new installs start with no email service ticked, so each one you tick asks for access.
+- Firefox asks your permission before it searches for or publishes a public key.
+- Chrome asks before the first time it searches online for a public key from settings.
+- GPG for Gmail is now called GPG for All. On Safari, move the old GPGmail app to the Trash after installing the new one.
+
+### Fixed
+
+- Clicking Decrypt no longer changes a message you're writing.
+- The Decrypt button no longer covers Gmail's Discard draft button while you write.
 
 ## 2.2.0 - 2026-12-29
 
