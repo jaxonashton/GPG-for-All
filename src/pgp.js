@@ -12,6 +12,17 @@ export async function unlockKey(armoredKey, passphrase) {
   }
 }
 
+const MIN_PASSPHRASE = 10;
+
+// A new key, in the older Curve25519 form that GnuPG and Proton can both read.
+export async function createKey({ name, email, passphrase }) {
+  const who = { name: String(name || '').trim(), email: String(email || '').trim() };
+  if (!who.name || /[<>()]/.test(who.name)) throw codedError('BAD_NAME', 'Enter your name, without brackets.');
+  if (!/^[^@\s<>()]+@[^@\s<>()]+\.[^@\s<>()]+$/.test(who.email)) throw codedError('BAD_ADDRESS', 'Enter your email address, such as name@example.com.');
+  if (!passphrase || passphrase.length < MIN_PASSPHRASE) throw codedError('WEAK_PASSPHRASE', `Use a passphrase of at least ${MIN_PASSPHRASE} characters.`);
+  return openpgp.generateKey({ type: 'ecc', curve: 'curve25519Legacy', userIDs: [who], passphrase, format: 'armored' });
+}
+
 export async function decryptArmored(armoredMessage, key) {
   let message;
   try {
@@ -97,17 +108,31 @@ export async function signText(text, signingKey) {
 // public keys we have on file.
 export async function signatureStatus(signatures, verificationKeys = []) {
   if (!signatures || signatures.length === 0) return { status: 'none' };
-  let invalid = null;
+  let failed = null;
   for (const sig of signatures) {
+    const key = verificationKeys.find((k) => k.getKeys(sig.keyID).length > 0);
+    const who = key ? { signer: key.getUserIDs()[0] || '', fingerprint: key.getFingerprint().toUpperCase(), emails: keyEmails(key) } : {};
     try {
       await sig.verified;
-      const signer = verificationKeys.find((k) => k.getKeys(sig.keyID).length > 0);
-      return { status: 'valid', signer: signer ? signer.getUserIDs()[0] || '' : '' };
+      return { status: 'valid', ...who };
     } catch (err) {
-      if (!/Could not find signing key/i.test(err.message)) invalid = err.message;
+      if (/Could not find signing key/i.test(err.message)) continue;
+      failed = { status: /revoked/i.test(err.message) ? 'revoked' : 'invalid', ...who, detail: err.message };
     }
   }
-  return invalid ? { status: 'invalid', detail: invalid } : { status: 'unknown' };
+  return failed || { status: 'unknown' };
+}
+
+// Checks a message that is signed but not encrypted.
+export async function verifySigned(armored, verificationKeys = []) {
+  let message;
+  try {
+    message = await openpgp.readCleartextMessage({ cleartextMessage: armored });
+  } catch (err) {
+    throw codedError('BAD_MESSAGE', `The signed text looks damaged: ${err.message}`);
+  }
+  const res = await openpgp.verify({ message, verificationKeys });
+  return { text: res.data, signature: await signatureStatus(res.signatures, verificationKeys) };
 }
 
 // Decrypts armored text or binary bytes. `format` is 'utf8' for text or

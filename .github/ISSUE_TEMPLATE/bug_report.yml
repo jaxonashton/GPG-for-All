@@ -1,5 +1,5 @@
 name: Report a problem
-description: Something isn't working in GPG for Gmail
+description: Something isn't working in GPG for All
 labels: [bug]
 body:
   - type: markdown
@@ -56,7 +56,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: GPG for Gmail version
+      label: GPG for All version
       description: Shown in your browser's extension settings.
       placeholder: For example, 2.2.0
     validations:

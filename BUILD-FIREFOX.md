@@ -1,6 +1,6 @@
 # Building the Firefox package
 
-These steps recreate the Firefox add-on, GPG for Gmail™, from this source code.
+These steps recreate the Firefox add-on, GPG for All, from this source code.
 
 ## What you need
 
@@ -19,17 +19,13 @@ npm run firefox
 
 `npm ci` installs the exact versions in `package-lock.json` from the npm registry.
 
-The result is in `build/firefox/`. The same files are zipped as `build/GPG-for-Gmail-firefox-<version>.zip`. Compare the files, not the zip itself, because a zip also stores file times.
+The result is in `build/firefox/`. The same files are zipped as `build/GPG-for-All-firefox-<version>.zip`. Compare the files, not the zip itself, because a zip also stores file times.
 
 ## What the build does
 
 `scripts/build.mjs` uses [esbuild](https://esbuild.github.io) to bundle the files in `src/` with two libraries:
 
-- [openpgp](https://www.npmjs.com/package/openpgp), which decrypts the messages
+- [openpgp](https://www.npmjs.com/package/openpgp), which does the encryption
 - [postal-mime](https://www.npmjs.com/package/postal-mime)
 
 It then copies the pages and icons from `extension/` and adjusts the manifest and page text for Firefox. Names and spacing are not minified. esbuild's `minifySyntax` option is on so that switched-off code is left out where possible.
-
-## Unfinished features
-
-The source also contains code for encrypting, signing, files, public keys and signature checks. These features aren't released. They run only in test builds made with `GPGMAIL_PREVIEW=1`, and the published add-on only decrypts and reads email.

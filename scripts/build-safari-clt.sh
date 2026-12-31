@@ -1,18 +1,19 @@
 #!/bin/sh
-# Builds GPGmail.app with only the Xcode Command Line Tools (no Xcode).
+# Builds GPG for All.app with only the Xcode Command Line Tools (no Xcode).
 # It compiles the two small Swift programs, assembles the app and extension
 # bundles by hand, and signs them ad-hoc (no Apple account needed).
 #
-#   sh scripts/build-safari-clt.sh            build into build/GPGmail.app
+#   sh scripts/build-safari-clt.sh            build into "build/GPG for All.app"
 #   sh scripts/build-safari-clt.sh --install  also copy to ~/Applications and register it
-#   sh scripts/build-safari-clt.sh --zip      also make build/GPGmail-<version>.zip for a release
-#   sh scripts/build-safari-clt.sh --dmg      also make build/GPGmail-<version>.dmg, the styled installer
+#   sh scripts/build-safari-clt.sh --zip      also make build/GPG-for-All-<version>.zip for a release
+#   sh scripts/build-safari-clt.sh --dmg      also make build/GPG-for-All-<version>.dmg, the styled installer
 #
-# Set GPGMAIL_PREVIEW=1 to turn on unfinished features, for testing only.
+# Set GPGMAIL_PREVIEW=1 for a test copy, "GPG for All test", which sits beside the
+# installed app and has its own saved key.
 set -e
 
-if [ "$GPGMAIL_PREVIEW" = "1" ] && { [ "$1" = "--zip" ] || [ "$1" = "--dmg" ]; }; then
-  echo "Test builds can't be packaged for release. Unset GPGMAIL_PREVIEW." >&2
+if { [ "$GPGMAIL_PREVIEW" = "1" ] || [ "$GPGMAIL_COMPOSE" = "1" ] || [ "$GPGMAIL_SIGNATURES" = "1" ]; } && { [ "$1" = "--zip" ] || [ "$1" = "--dmg" ]; }; then
+  echo "Test builds can't be packaged for release. Unset GPGMAIL_PREVIEW, GPGMAIL_COMPOSE and GPGMAIL_SIGNATURES." >&2
   exit 1
 fi
 cd "$(dirname "$0")/.."
@@ -25,7 +26,15 @@ ARCHS="arm64"
 SDK=$(xcrun --show-sdk-path)
 
 OUT=build
-APP="$OUT/GPGmail.app"
+# Test builds get their own name and bundle ID, so they sit beside the released
+# app and never share its saved key.
+NAME="GPG for All"
+ID=local.gpgmail
+if [ "$GPGMAIL_PREVIEW" = "1" ] || [ "$GPGMAIL_COMPOSE" = "1" ] || [ "$GPGMAIL_SIGNATURES" = "1" ]; then
+  NAME="GPG for All test"
+  ID=local.gpgmail.test
+fi
+APP="$OUT/$NAME.app"
 APPEX="$APP/Contents/PlugIns/GPGmail Extension.appex"
 
 npm run --silent build
@@ -33,7 +42,7 @@ npm run --silent build
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APPEX/Contents/MacOS" "$APPEX/Contents/Resources"
 
-fill() { sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" -e "s/__MIN_OS__/$MIN_OS/" "$1" > "$2"; }
+fill() { sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" -e "s/__MIN_OS__/$MIN_OS/" -e "s/local\.gpgmail/$ID/" "$1" > "$2"; }
 fill native/App-Info.plist "$APP/Contents/Info.plist"
 fill native/Extension-Info.plist "$APPEX/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
@@ -62,15 +71,24 @@ done
 universal "$APPEX/Contents/MacOS/GPGmail Extension"
 
 echo "Compiling app..."
+sed "s/local\.gpgmail/$ID/" native/main.swift > "$OUT/main.swift"
 for a in $ARCHS; do
   compile "$a" "$APP/Contents/MacOS/GPGmail" \
     -module-name GPGmail -framework AppKit -framework SafariServices \
-    native/main.swift
+    "$OUT/main.swift"
 done
 universal "$APP/Contents/MacOS/GPGmail"
+rm "$OUT/main.swift"
 
 # The web extension itself: manifest, scripts, options page, icons.
 rsync -a --exclude '*.LEGAL.txt' extension/ "$APPEX/Contents/Resources/"
+if [ "$NAME" != "GPG for All" ]; then
+  # So the two can be told apart in Finder and in Safari's settings.
+  for plist in "$APP/Contents/Info.plist" "$APPEX/Contents/Info.plist"; do
+    plutil -replace CFBundleDisplayName -string "$NAME" "$plist"
+  done
+  sed -i '' 's/"name": "[^"]*"/"name": "GPG for All test"/' "$APPEX/Contents/Resources/manifest.json"
+fi
 # App icon from the extension's PNGs.
 ICONSET="$OUT/AppIcon.iconset"
 rm -rf "$ICONSET" && mkdir -p "$ICONSET"
@@ -92,18 +110,18 @@ codesign --verify --deep --strict "$APP"
 echo "Built $APP"
 
 if [ "$1" = "--zip" ]; then
-  ZIP="$OUT/GPGmail-$VERSION.zip"
+  ZIP="$OUT/GPG-for-All-$VERSION.zip"
   rm -f "$ZIP"
   ditto -c -k --keepParent "$APP" "$ZIP"
   echo "Packaged $ZIP"
 fi
 
 if [ "$1" = "--dmg" ]; then
-  bash scripts/make-dmg.sh "$APP" "$OUT/GPGmail-$VERSION.dmg"
+  bash scripts/make-dmg.sh "$APP" "$OUT/GPG-for-All-$VERSION.dmg"
 fi
 
 if [ "$1" = "--install" ]; then
-  DEST="$HOME/Applications/GPGmail.app"
+  DEST="$HOME/Applications/$NAME.app"
   mkdir -p "$HOME/Applications"
   rm -rf "$DEST"
   cp -R "$APP" "$DEST"

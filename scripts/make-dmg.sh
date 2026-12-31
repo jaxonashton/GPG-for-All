@@ -4,31 +4,31 @@
 #   bash scripts/make-dmg.sh [app] [output.dmg] package an app that is already built
 #   bash scripts/make-dmg.sh --chromium        build the Chrome version and package it
 # The Chrome one holds a folder to load by hand (Developer mode, Load unpacked). It never updates itself.
-# Defaults: build/GPGmail.app -> build/GPGmail-<version>.dmg
+# Defaults: "build/GPG for All.app" -> build/GPG-for-All-<version>.dmg
 # Layout is applied through Finder (AppleScript), so run it from a logged-in Mac session; it opens and closes a Finder window briefly.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Unfinished features must never be packaged for release.
-if [ "${GPGMAIL_PREVIEW:-}" = "1" ]; then
-  echo "Test builds can't be packaged for release. Unset GPGMAIL_PREVIEW." >&2
+if [ "${GPGMAIL_PREVIEW:-}" = "1" ] || [ "${GPGMAIL_COMPOSE:-}" = "1" ] || [ "${GPGMAIL_SIGNATURES:-}" = "1" ]; then
+  echo "Test builds can't be packaged for release. Unset GPGMAIL_PREVIEW, GPGMAIL_COMPOSE and GPGMAIL_SIGNATURES." >&2
   exit 1
 fi
 if [ "${1:-}" = "--chromium" ]; then
   node scripts/build.mjs --chromium
   SRC=build/chromium
   V=$(node -p "require('./$SRC/manifest.json').version")
-  ITEM="GPG for Gmail Chrome"
-  OUT="${2:-build/GPG-for-Gmail-chromium-$V.dmg}"
-  VOL="GPG for Gmail"
+  ITEM="GPG for All Chrome"
+  OUT="${2:-build/GPG-for-All-chromium-$V.dmg}"
+  VOL="GPG for All"
   WORDS=("Read encrypted email in Chrome." "Drag the folder into Applications, then load it."
     "Chrome › Extensions › Developer mode › Load unpacked."
     "This copy never updates itself. The Chrome Web Store version does.")
 else
-  SRC="${1:-build/GPGmail.app}"
+  SRC="${1:-build/GPG for All.app}"
   V=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$SRC/Contents/Info.plist")
-  ITEM="GPGmail.app"
-  OUT="${2:-build/GPGmail-$V.dmg}"
-  VOL="GPGmail"
+  ITEM="GPG for All.app"
+  OUT="${2:-build/GPG-for-All-$V.dmg}"
+  VOL="GPG for All"
   WORDS=()
 fi
 WORK=$(mktemp -d)

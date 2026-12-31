@@ -12,7 +12,10 @@ if [ ! -d test-browser ]; then
 fi
 for browser in chromium:chrome firefox:firefox; do
   build=${browser%:*}; test=${browser#*:}
-  npm run "$build" && npm run "test:$test"
+  npm run "$build"
+  npm run "test:$test"
+  KEYS=1 npm run "test:$test"
+  SIGNATURES=1 npm run "test:$test"
 done
 
 echo

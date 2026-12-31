@@ -5,15 +5,13 @@
 //   node scripts/build.mjs --chromium  Chrome, Edge, Brave...: build/chromium/ and a zip
 //   node scripts/build.mjs --firefox   Firefox and its relatives: build/firefox/ and a zip
 //
-// Set GPGMAIL_PREVIEW=1 to turn on unfinished features, for testing only.
 import * as esbuild from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
 const browser = ['chromium', 'firefox'].find((name) => process.argv.includes(`--${name}`)) || 'safari';
 const store = browser !== 'safari'; // published in an extension store
-const preview = process.env.GPGMAIL_PREVIEW === '1';
-const STORE_DIR = `build/${browser}${preview ? '-preview' : ''}`;
+const STORE_DIR = `build/${browser}`;
 
 const options = {
   entryPoints: {
@@ -28,10 +26,10 @@ const options = {
   format: 'iife',
   target: { safari: 'safari16', chromium: 'chrome120', firefox: 'firefox140' }[browser],
   // Read these directly where they're used, not through a shared constant, or
-  // esbuild can't leave the switched-off code out of the store packages.
-  // __PREVIEW__ covers encrypting, signing, files, public keys and signature
-  // checks.
-  define: { 'globalThis.__STORE__': String(store), 'globalThis.__PREVIEW__': String(preview) },
+  // esbuild can't leave the switched-off code out. The last three were test
+  // switches: everything behind them was released in 3.0. To hold back a new
+  // feature, give it a switch of its own here.
+  define: { 'globalThis.__STORE__': String(store), 'globalThis.__PREVIEW__': 'true', 'globalThis.__COMPOSE__': 'true', 'globalThis.__SIGNATURES__': 'true' },
   minify: false,
   minifySyntax: store, // drops switched-off code from the store package
   legalComments: 'linked',
@@ -61,7 +59,8 @@ async function buildForStore() {
       gecko: {
         id: 'gpg-for-gmail@jaxonashton.github.io', // permanent once published
         strict_min_version: '140.0', // first version that reads the line below
-        data_collection_permissions: { required: ['none'] },
+        // Only sent when the user looks a key up or publishes one: src/consent.js asks first.
+        data_collection_permissions: { required: ['none'], optional: ['personallyIdentifyingInfo'] },
       },
     };
   }
@@ -71,21 +70,21 @@ async function buildForStore() {
   manifest.content_scripts = [gmail];
   manifest.optional_host_permissions = others.flatMap((script) => script.matches);
   manifest.permissions.push('scripting');
-  // Google allows "for Gmail" with the trademark sign, but not names built from its marks.
-  manifest.name = 'GPG for Gmail\u2122';
-  manifest.description = 'Decrypt PGP-encrypted messages in Gmail\u2122, iCloud Mail, Outlook and Yahoo Mail. Your private key stays on your computer.';
+  // Finding a key: some domains only answer once the user allows their site.
+  manifest.optional_host_permissions.push('https://*/*');
+  manifest.name = 'GPG for All';
+  manifest.description = 'Encrypt and sign in Gmail\u2122. Read PGP email in Gmail, iCloud Mail, Outlook and Yahoo Mail. Your key stays on your computer.';
   delete manifest.host_permissions; // only used by Safari's update check
-  manifest.action = { default_title: 'GPG for Gmail settings' }; // toolbar button, opens settings
-  if (preview) manifest.name = 'GPG for Gmail\u2122 (test build)';
+  manifest.action = { default_title: 'GPG for All settings' }; // toolbar button, opens settings
   writeFileSync(`${STORE_DIR}/manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`);
 
   // The pages are written for Safari on a Mac. Swap the parts that differ.
-  reword('welcome.html', [[
-    'In <strong>Safari → Settings → Extensions</strong>, tick <strong>GPGmail</strong>. Then open your email, click the padlock in Safari\'s toolbar and choose <strong>Always Allow on This Website</strong>. Do this for each email service, then reload its tab.',
-    'If your email is already open, reload its tab.',
-  ]]);
+  reword('welcome.html', [
+    ['. If Safari asks for access, choose <strong>Always Allow</strong>:', ':'],
+    ['For any service Safari didn\'t ask about, open your email, click the padlock in Safari\'s toolbar, choose <strong>Always Allow on This Website</strong> and reload the tab.',
+    'If your email is already open, reload its tab.']]);
   reword('options.html', [
-    ['  <p class="hint">No Decrypt button? Safari also has to allow each site. Open your email, click the padlock in Safari\'s toolbar, choose <strong>Always Allow on This Website</strong>, then reload the tab.</p>\n', ''],
+    ['  <p class="hint">Safari also has to allow each site. When ticking a service makes Safari ask, choose <strong>Always Allow</strong>. If there\'s still no Decrypt button, open your email, click the padlock in Safari\'s toolbar, choose <strong>Always Allow on This Website</strong>, then reload the tab.</p>\n', ''],
     ['keeps it in memory until Safari unloads the extension.',
       'keeps your key unlocked in memory. It asks again after an hour without use, or when you restart the browser.'],
     ['Copy it with: <code>gpg --export-secret-key -a "Your Name" | pbcopy</code>',
@@ -96,12 +95,7 @@ async function buildForStore() {
 
   await esbuild.build(options);
 
-  if (preview) {
-    console.log(`Built ${STORE_DIR}, a test build with unfinished features. Don't share it.`);
-    return;
-  }
-
-  const zip = `GPG-for-Gmail-${browser}-${manifest.version}.zip`;
+  const zip = `GPG-for-All-${browser}-${manifest.version}.zip`;
   rmSync(`build/${zip}`, { force: true });
   execFileSync('zip', ['-rqX', `../${zip}`, '.', '-x', '*.DS_Store'], { cwd: STORE_DIR });
   console.log(`Built ${STORE_DIR} and build/${zip}`);

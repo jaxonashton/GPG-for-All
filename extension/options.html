@@ -2,59 +2,116 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>GPG for Gmail Settings</title>
-  <style>
-    :root { color-scheme: light dark; }
-    body { font: 14px -apple-system, system-ui, sans-serif; max-width: 560px; margin: 24px auto; padding: 0 16px; }
-    h1 { font-size: 20px; }
-    h2 { font-size: 16px; margin: 24px 0 8px; }
-    #services label { margin: 8px 0; }
-    label { display: block; font-weight: 600; margin: 14px 0 6px; }
-    label.inline { font-weight: normal; display: flex; gap: 6px; align-items: center; }
-    textarea, input[type=password] { width: 100%; box-sizing: border-box; font: 12px ui-monospace, Menlo, monospace; padding: 8px; }
-    textarea { height: 180px; }
-    .hint { color: #666; font-size: 12px; margin: 4px 0 0; }
-    code { background: rgba(127,127,127,.15); padding: 1px 4px; border-radius: 3px; }
-    button { font: 600 13px -apple-system, system-ui, sans-serif; padding: 7px 14px; margin-top: 14px; }
-    #current { white-space: pre-wrap; background: rgba(127,127,127,.1); padding: 10px; border-radius: 6px; }
-    #pubkeys { padding-left: 18px; } #pubkeys li { margin: 6px 0; } #pubkeys button { margin: 0 0 0 8px; padding: 2px 8px; font-size: 12px; }
-    .ok { color: #1e8e3e; } .error { color: #c5221f; }
-    #update { background: rgba(26,115,232,.12); padding: 10px 12px; border-radius: 6px; margin-bottom: 14px; }
-    #update a { font-weight: 600; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GPG for All Settings</title>
+  <link rel="stylesheet" href="ui.css">
 </head>
 <body>
   <div id="update" hidden></div>
-  <h1>GPG for Gmail</h1>
-  <h2>Email services</h2>
-  <p class="hint">Tick every service you use. The Decrypt button appears only on these.</p>
-  <div id="services"></div>
-  <p id="services-status"></p>
-  <p class="hint">No Decrypt button? Safari also has to allow each site. Open your email, click the padlock in Safari's toolbar, choose <strong>Always Allow on This Website</strong>, then reload the tab.</p>
+  <header>
+    <img src="icons/icon-128.png" alt="">
+    <div>
+      <h1>GPG for All</h1>
+      <p>Private email, unlocked on your own computer.</p>
+    </div>
+  </header>
+  <nav aria-label="Settings sections">
+    <a href="#yourkey">Your key</a>
+    <a href="#mail">Email services</a>
+    <a href="#people">Public keys</a>
+    <a href="#files">Files</a>
+    <a href="#backup">Backup and sync</a>
+  </nav>
 
+  <section id="yourkey">
   <h2>Your key</h2>
   <div id="current">Loading…</div>
-  <button id="remove" type="button" hidden>Remove saved key</button>
+  <div id="unbacked" class="alert" hidden>
+    <p class="error"><strong>Back up your new key now.</strong> This browser holds the only copy. If it's lost, mail encrypted to it can't be opened again.</p>
+    <div class="actions">
+      <button id="gobackup" type="button">Back it up</button>
+      <button id="havebackup" type="button" class="quiet" hidden>I have the backup file</button>
+    </div>
+  </div>
+  <div class="actions">
+    <button id="copypublic" type="button" hidden>Copy my public key</button>
+    <button id="publish" type="button" class="quiet" hidden>Publish my public key</button>
+    <button id="remove" type="button" class="danger" hidden>Remove saved key</button>
+  </div>
+  <p class="hint" id="copyhint" hidden>Send your public key to people so they can write to you. It is safe to share.</p>
+  <p class="hint" id="publishhint" hidden>Publishing lists it on keys.openpgp.org, so people can find it by your email address.</p>
+  <p id="publishstatus"></p>
 
-  <form id="form">
-    <label for="key">Armored private key</label>
-    <textarea id="key" required spellcheck="false" placeholder="-----BEGIN PGP PRIVATE KEY BLOCK-----"></textarea>
-    <p class="hint">Copy it with: <code>gpg --export-secret-key -a "Your Name" | pbcopy</code></p>
-
-    <label for="passphrase">Passphrase</label>
-    <input id="passphrase" type="password" autocomplete="off">
-    <p class="hint">Optional. Leave blank to be asked when you decrypt.</p>
-
-    <label class="inline"><input id="remember" type="checkbox"> Save the passphrase in this browser</label>
-    <p class="hint">If you don't save it, GPG for Gmail asks once and keeps it in memory until Safari unloads the extension.</p>
-
-    <button type="submit">Save key</button>
+  <form id="createform" hidden>
+    <h3>No key yet? Create one</h3>
+    <label for="newname">Your name</label>
+    <input id="newname" type="text" required autocomplete="name">
+    <label for="newemail">Your email address</label>
+    <input id="newemail" type="email" required autocomplete="email">
+    <label for="newpass">Choose a passphrase</label>
+    <input id="newpass" type="password" required minlength="10" autocomplete="new-password">
+    <label for="newpassagain">Type it again</label>
+    <input id="newpassagain" type="password" required autocomplete="new-password">
+    <p class="hint">It protects your key. Nobody can reset it if you forget it.</p>
+    <label class="inline"><input id="newremember" type="checkbox"> Save the passphrase in this browser</label>
+    <p class="warn">A saved passphrase is stored <strong>unencrypted</strong> in this browser. Anyone who can get into your computer account could use your key. Leave this unticked to be asked instead.</p>
+    <button type="submit">Create my key</button>
   </form>
-  <p id="status"></p>
+  <p id="createstatus"></p>
 
-  <div data-preview="on" hidden>
-  <h1>Recipients' public keys</h1>
-  <p class="hint">To encrypt an email, GPG for Gmail needs the recipient's public key. Keys stay on this computer; nothing is looked up online.</p>
+  <form id="keyfileform" hidden>
+    <h3>Back up your key</h3>
+    <label for="keyfilepass">Your key's passphrase</label>
+    <input id="keyfilepass" type="password" autocomplete="off">
+    <p class="hint">You get two files: your key, still locked by this passphrase, and a revocation certificate, which cancels the key if it's lost or stolen. Keep them apart. Importing both into GnuPG cancels the key.</p>
+    <button type="submit">Get backup files</button>
+  </form>
+  <p id="keyfiles"></p>
+  <p id="keyfilestatus"></p>
+
+  <details id="importbox" open>
+    <summary>Use a key you already have</summary>
+    <form id="form">
+      <label for="keyfile">Choose a key file, or paste the key below</label>
+      <input id="keyfile" type="file" accept=".asc,.gpg,.txt">
+      <label for="key">Armored private key</label>
+      <textarea id="key" required spellcheck="false" placeholder="-----BEGIN PGP PRIVATE KEY BLOCK-----"></textarea>
+      <p class="hint">Copy it with: <code>gpg --export-secret-key -a "Your Name" | pbcopy</code></p>
+
+      <label for="passphrase">Passphrase</label>
+      <input id="passphrase" type="password" autocomplete="off">
+      <p class="hint">Optional. Leave blank to be asked when you decrypt.</p>
+
+      <label class="inline"><input id="remember" type="checkbox"> Save the passphrase in this browser</label>
+      <p class="warn">A saved passphrase is stored <strong>unencrypted</strong> in this browser. Anyone who can get into your computer account could use your key. Leave this unticked to be asked instead.</p>
+      <p class="hint">If you don't save it, GPG for All asks once and keeps it in memory until Safari unloads the extension.</p>
+
+      <button type="submit">Save key</button>
+    </form>
+  </details>
+  <p id="status"></p>
+  </section>
+
+  <section id="mail">
+  <h2>Email services</h2>
+  <p class="lead">Tick every service you use. The Decrypt button appears only on these.</p>
+  <div id="services"></div>
+  <p id="services-status"></p>
+  <p class="hint">Safari also has to allow each site. When ticking a service makes Safari ask, choose <strong>Always Allow</strong>. If there's still no Decrypt button, open your email, click the padlock in Safari's toolbar, choose <strong>Always Allow on This Website</strong>, then reload the tab.</p>
+  </section>
+
+  <section id="people">
+  <h2>Other people's public keys</h2>
+  <p class="lead">Needed to encrypt an email to someone, and to check who signed a message you decrypt.</p>
+  <p class="hint">Saved keys stay on this computer unless you turn on sync. Nothing is looked up online unless you search.</p>
+  <form id="findform">
+    <label for="findemail">Find a key by email address</label>
+    <input id="findemail" type="email" required autocomplete="off" placeholder="name@example.com">
+    <p class="hint">Asks the address's own domain first (Web Key Directory), then keys.openpgp.org. They see which address you searched for.</p>
+    <button type="submit">Find key</button>
+  </form>
+  <p id="findstatus"></p>
+  <div id="findresults"></div>
   <ul id="pubkeys"></ul>
   <form id="pubform">
     <label for="pubkey">Add public key(s)</label>
@@ -63,7 +120,52 @@
     <button type="submit">Add key</button>
   </form>
   <p id="pubstatus"></p>
+  </section>
+
+  <section id="files">
+  <h2>Open an encrypted file</h2>
+  <p class="lead">The Decrypt button appears when an email has something to open. If it doesn't, download the attachment and choose it here.</p>
+  <form id="openform">
+    <label for="openfile">Encrypted file (.pgp, .gpg or .asc)</label>
+    <input id="openfile" type="file" required>
+    <label for="openpass">Passphrase</label>
+    <input id="openpass" type="password" autocomplete="off">
+    <button type="submit">Open</button>
+  </form>
+  <p id="openstatus"></p>
+  <div id="opened"></div>
+  </section>
+
+  <section id="backup">
+  <h2>Backup and sync</h2>
+  <p class="lead">A backup file holds your settings and saved public keys, and your private key if you tick the box. To move only your key to another app, use <strong>Back up your key</strong> above.</p>
+  <div id="syncbox" hidden>
+    <label class="inline"><input id="sync" type="checkbox"> Sync my email services and saved public keys with my browser account</label>
+    <p class="hint">Your browser sends them to Google or Mozilla so they reach your other computers. Your private key and passphrase are never synced.</p>
   </div>
+  <form id="backupform">
+    <label for="backuppassword">Backup password</label>
+    <input id="backuppassword" type="password" required minlength="10" autocomplete="new-password">
+    <label for="backupagain">Type it again</label>
+    <input id="backupagain" type="password" required autocomplete="new-password">
+    <label class="inline"><input id="backupkey" type="checkbox"> Include my private key</label>
+    <p class="hint">Anyone with the file and this password can read it. If you forget the password, the file can't be opened.</p>
+    <button type="submit">Save backup file</button>
+  </form>
+  <details>
+    <summary>Restore from a backup file</summary>
+    <form id="restoreform">
+      <label for="restorefile">Backup file</label>
+      <input id="restorefile" type="file" accept=".asc" required>
+      <label for="restorepassword">Its backup password</label>
+      <input id="restorepassword" type="password" required autocomplete="off">
+      <label class="inline" id="replacebox" hidden><input id="replacekey" type="checkbox"> Replace the private key saved here</label>
+      <button type="submit">Restore</button>
+    </form>
+  </details>
+  <p id="backupstatus"></p>
+  </section>
+
   <script src="dist/options.js"></script>
   <script src="dist/services-form.js"></script>
   <script src="dist/banner.js"></script>

@@ -55,7 +55,7 @@ let bg = rep(Int(W * S), Int(H * S), points: NSSize(width: W, height: H)) {
     // header: app icon + wordmark, tagline right
     let logo = NSRect(x: 34, y: H - 34 - 44, width: 44, height: 44)
     appIcon.draw(in: logo)
-    text("GPG for Gmail", size: 30, weight: .heavy, color(0xF2F1EE), x: 90, topY: 34, H: H, kern: -0.6)
+    text("GPG for All", size: 30, weight: .heavy, color(0xF2F1EE), x: 90, topY: 34, H: H, kern: -0.6)
     text(word(3, "Read encrypted email in Safari."), size: 14, weight: .semibold, color(0xFFFFFF, 0.62), topY: 44, rightX: W - 34, H: H)
     // chevrons between the icons, cyan to magenta
     let cols: [NSColor] = [color(0x19D9FF, 0.6), color(0x8A7BFF, 0.85), color(0xE43FD8, 1.0)]
@@ -73,7 +73,7 @@ let bg = rep(Int(W * S), Int(H * S), points: NSSize(width: W, height: H)) {
         NSBezierPath(roundedRect: r, xRadius: 13, yRadius: 13).fill()
     }
     // instructions and disclaimer
-    text(word(4, "Drag GPGmail into Applications to install."), size: 20, weight: .bold, .white, centerX: W / 2, topY: 322, H: H, kern: -0.2)
+    text(word(4, "Drag GPG for All into Applications to install."), size: 20, weight: .bold, .white, centerX: W / 2, topY: 322, H: H, kern: -0.2)
     text(word(5, "First open on a new Mac: System Settings \u{203A} Privacy & Security \u{203A} Open Anyway."), size: 12.5, weight: .medium, color(0xFFFFFF, 0.62), centerX: W / 2, topY: 353, H: H)
     text(word(6, "Free and open source. Not affiliated with Google or Apple."), size: 11.5, weight: .regular, color(0xFFFFFF, 0.40), centerX: W / 2, topY: 383, H: H)
 }

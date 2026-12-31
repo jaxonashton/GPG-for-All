@@ -10,11 +10,16 @@ import https from 'node:https';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { CSP, EVIL, HOST_ID, PASS, corsFor, me, pageFor, redirectFor, sealed } from './pages.mjs';
+import * as openpgp from 'openpgp';
+import { keyFlow } from './keys.mjs';
+import { CSP, EVIL, HOST_ID, PASS, bob, corsFor, me, pageFor, redirectFor, sealed } from './pages.mjs';
+import { signatureChecks } from './signatures.mjs';
 import { OUTLOOK_HOSTS } from '../src/outlook-hosts.js';
 
+const KEYS = process.env.KEYS === '1';
 const FIREFOX = process.env.FIREFOX || '/Applications/Firefox.app/Contents/MacOS/firefox';
-const offByDefault = ',outlook:false,yahoo:false';
+const SIGNATURES = process.env.SIGNATURES === '1';
+const offByDefault = ',outlook:false,microsoft365:false,yahoo:false';
 const ADDON_ID = 'gpg-for-gmail@jaxonashton.github.io';
 const dir = mkdtempSync(join(tmpdir(), 'gpgmail-firefox-'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -56,7 +61,7 @@ const firefox = spawn(FIREFOX, ['--headless', '--no-remote', '--marionette', '--
   env: { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1' }, // lets the test see the closed shadow root
 });
 const exited = new Promise((r) => firefox.once('exit', r));
-const timeout = setTimeout(() => { console.log('FAIL overall timeout'); firefox.kill('SIGKILL'); process.exit(1); }, 55000);
+const timeout = setTimeout(() => { console.log('FAIL overall timeout'); firefox.kill('SIGKILL'); process.exit(1); }, 90000);
 
 let socket;
 for (let i = 0; !socket; i++) {
@@ -108,9 +113,9 @@ const inFrame = async (path, fn, ...args) => {
 const text = (path = []) => inFrame(path, () => document.body.innerText);
 const has = (path, words) => until(words, async () => (await text(path)).includes(words));
 
-try {
+run: try {
   await cmd('WebDriver:NewSession', { acceptInsecureCerts: true });
-  await cmd('Addon:Install', { path: resolve(`build/firefox`), temporary: true });
+  await cmd('Addon:Install', { path: resolve('build/firefox'), temporary: true });
   const info = await inBrowser((addon) => {
     const p = WebExtensionPolicy.getByID(addon);
     return { host: p.mozExtensionHostname };
@@ -122,9 +127,41 @@ try {
   check('installs with access to Gmail only', (await sites()) === 'mail.google.com', await sites());
 
   await go(`moz-extension://${info.host}/options.html`);
+  if (KEYS) {
+    const element = async (selector) => Object.values((await cmd('WebDriver:FindElement', { using: 'css selector', value: selector })).value)[0];
+    await keyFlow({
+      run,
+      press: async (selector) => cmd('WebDriver:ElementClick', { id: await element(selector) }),
+      // The prompt only shows on the tab in front, and installing opened another.
+      consent: (allow) => until('permission prompt', () => inBrowser((yes) => {
+        const { gBrowser, PopupNotifications } = Services.wm.getMostRecentWindow('navigator:browser');
+        gBrowser.selectedTab = gBrowser.tabs.find((t) => t.linkedBrowser.currentURI.filePath === '/options.html');
+        const prompt = PopupNotifications.panel.querySelector('popupnotification');
+        const button = prompt && (yes ? prompt.button : prompt.secondaryButton);
+        button?.click();
+        return Boolean(button);
+      }, allow)),
+      answer: (accept) => until('confirm box', async () => { await cmd(accept ? 'WebDriver:AcceptAlert' : 'WebDriver:DismissAlert'); return true; }),
+      setFile: async (selector, path) => cmd('WebDriver:ElementSendKeys', { id: await element(selector), text: path }),
+    }, { downloads, until, check });
+  } else {
   await has([], 'No key saved');
   await run((key) => { document.getElementById('key').value = key; document.querySelector('#form button').click(); }, me.privateKey);
   check('settings page saves a key', await has([], 'me@example.com'));
+
+  if (SIGNATURES) {
+    await signatureChecks({
+      check, until,
+      addKey: async (key) => {
+        await run((k) => { document.getElementById('pubstatus').textContent = ''; document.getElementById('pubkey').value = k; document.querySelector('#pubform button').click(); }, key);
+        return until('public key', () => run(() => document.getElementById('pubform').offsetParent !== null && document.getElementById('pubstatus').textContent));
+      },
+      visit: async (url) => { await go(url); await until('button', async () => (await button())?.shown); },
+      click, dialog, typePassphrase: type,
+      boxes: () => run(() => [...document.querySelectorAll('[data-gpgmail-decrypted]')].map((b) => `${b.firstChild.textContent} ${b.style.borderLeftColor}`)),
+    });
+    break run;
+  }
 
   const ticked = () => run(() => [...document.querySelectorAll('#services input')].map((b) => `${b.name}:${b.checked}`).join());
   const tick = async (name) => {
@@ -163,15 +200,13 @@ try {
   check('decrypts both emails of a conversation, asking once', await has([0, 0], 'Secret one') && await has([0, 1], 'Secret one'));
   const shown = await text([0, 0]);
   check('keeps the rest, and HTML stays text', shown.includes('Hi there') && shown.includes('Regards') && shown.includes('<script>'), shown);
-  await click('Decrypt');
-  check('says so when nothing is left to decrypt', await until('nothing', async () => (await dialog()).includes('Nothing to decrypt')));
+  check('the button goes once nothing is left to decrypt', await until('gone', async () => !(await button())?.shown));
 
   await go('https://www.icloud.com/mail/real-folded');
-  await has([0], ''); await until('folded button', async () => (await button())?.shown); await sleep(500);
-  await click('Decrypt');
-  check('explains See More when the message is folded away', await until('see more', async () => (await dialog()).includes('See More')));
-  await click('Cancel');
+  await has([0], ''); await sleep(1500);
+  check('no button while the message is folded away', !(await button())?.shown);
   await inFrame([0], () => { document.querySelector('.fold').classList.remove('fold'); });
+  await until('unfolded button', async () => (await button())?.shown);
   await click('Decrypt');
   check('decrypts after unfolding, key still unlocked', await has([0], 'Secret one'));
 
@@ -184,6 +219,19 @@ try {
   check('Gmail has the button in the same place', (await button()).corner === corner, (await button()).corner);
   await click('Decrypt');
   check('Gmail decrypts with the same key', await has([], 'Secret one'));
+
+  const editor = () => run(() => document.querySelector('[role=textbox]').innerHTML);
+  await go('https://mail.google.com/drafting');
+  const written = await editor();
+  await sleep(1500);
+  check('no button for PGP text in a draft, which is left alone', !(await button())?.shown && (await editor()) === written);
+  await go('https://mail.google.com/replying');
+  await until('replying button', async () => (await button())?.shown);
+  const quoted = await editor();
+  await click('Decrypt');
+  await has([], 'Secret one');
+  check('decrypts the received email, not the quote in the reply', (await editor()) === quoted
+    && (await run(() => document.querySelector('#received').innerText)).includes('Secret one'));
 
   await go('https://mail.google.com/mime');
   await until('mime button', async () => (await button())?.shown);
@@ -236,11 +284,15 @@ try {
     await go(`moz-extension://${info.host}/options.html`);
     await until('services', ticked);
     await tick('outlook'); await answer('button');
-    check('Outlook can be turned on', await has([], 'Outlook is on'));
+    check('Outlook.com can be turned on', await has([], 'Outlook.com / Hotmail / Live is on'));
     await go('https://outlook.live.com/mail/outlook');
     await until('outlook button', async () => (await button())?.shown);
     await click('Decrypt');
     check('Outlook.com decrypts in place', await has([], 'Secret one') && (await text()).includes('Regards'));
+    await go(`moz-extension://${info.host}/options.html`);
+    await until('services', ticked);
+    await tick('microsoft365'); await answer('button');
+    check('Microsoft 365 can be turned on', await has([], 'Microsoft 365 is on'));
     for (const host of OUTLOOK_HOSTS.slice(1)) {
       await go(`https://${host}/mail/outlook`);
       check(`Decrypt button on ${host}`, await until(host, async () => (await button())?.shown));
@@ -248,7 +300,9 @@ try {
     await go(`moz-extension://${info.host}/options.html`);
     await until('services', ticked);
     await tick('outlook');
-    check('turning Outlook off gives its access back', await has([], 'Outlook is off') && !(await sites()).includes('outlook'), await sites());
+    check('turning Outlook.com off gives back only its access', await has([], 'Outlook.com / Hotmail / Live is off') && !(await sites()).includes('outlook.live.com') && (await sites()).includes('outlook.office.com'), await sites());
+    await tick('microsoft365');
+    check('turning Microsoft 365 off gives its access back', await has([], 'Microsoft 365 is off') && !(await sites()).includes('outlook'), await sites());
   }
 
   {
@@ -266,6 +320,71 @@ try {
     check('turning Yahoo Mail off gives its access back', await has([], 'Yahoo Mail is off') && !(await sites()).includes('yahoo'), await sites());
   }
 
+  const drafts = () => run(() => document.querySelectorAll('[data-gpgmail-compose]').length);
+  const pressDraft = (i) => run((n) => { document.querySelectorAll('[data-gpgmail-compose]')[n].openOrClosedShadowRoot.querySelector('button').click(); }, i);
+  const draft = (id) => run((d) => document.querySelector(`#${d} [role=textbox]`).innerText, id);
+  const to = () => ui(function () { return this.querySelector('.dialog input[type=text]').value; });
+  {
+    await go(`moz-extension://${info.host}/options.html`);
+    await has([], 'me@example.com');
+    await run((key) => { document.getElementById('pubkey').value = key; document.querySelector('#pubform button').click(); }, bob.publicKey);
+    check('settings save a public key', await has([], 'bob@example.com'));
+    await go('https://mail.google.com/compose');
+    await until('draft buttons', async () => (await drafts()) === 2);
+    await pressDraft(1);
+    await until('second dialog', async () => (await dialog()).includes('Recipients'));
+    check('an empty To field stays empty, not filled from the inbox', (await to()) === '', await to());
+    check('warns about an attached file', (await dialog()).includes('Attached files are sent as they are'));
+    await click('Cancel');
+    await pressDraft(0);
+    await until('first dialog', async () => (await dialog()).includes('Recipients'));
+    check('recipients come from that draft only', (await to()) === 'bob@example.com', await to());
+    await click('Apply');
+    // The key may still be unlocked from reading mail above.
+    const asked = await until('passphrase or result', async () => ((await dialog()).includes('Passphrase needed') ? 'ask' : (await draft('one')).includes('END PGP') && 'done'));
+    if (asked === 'ask') { await type(PASS); await click('Unlock'); }
+    const written = await until('armored', async () => { const t = await draft('one'); return t.includes('END PGP MESSAGE') && t; });
+    const read = await openpgp.decrypt({
+      message: await openpgp.readMessage({ armoredMessage: written.trim() }),
+      decryptionKeys: await openpgp.readPrivateKey({ armoredKey: bob.privateKey }),
+      verificationKeys: await openpgp.readKey({ armoredKey: me.publicKey }),
+      expectSigned: true,
+    });
+    check('the recipient can read it, signed, subject inside', read.data === 'Subject: Plans\n\nMeet at noon', read.data);
+    check('the other draft is untouched', (await draft('two')) === 'Second draft');
+    await go('https://mail.google.com/reply');
+    await until('reply button', async () => (await drafts()) === 1);
+    await pressDraft(0);
+    check('a folded quote stops it', await until('folded', async () => (await dialog()).includes('Show the quoted text first')) && (await draft('one')) === 'Reply');
+    await click('OK');
+    await run(() => document.querySelector('[aria-label="Show trimmed content"]').remove());
+    await pressDraft(0);
+    await until('reply dialog', async () => (await dialog()).includes('Recipients'));
+    check('a reply ignores the addresses in the thread', (await to()) === 'bob@example.com', await to());
+    await click('Cancel');
+
+    // Encrypts two files from the draft.
+    await pressDraft(0);
+    await until('file dialog', async () => (await dialog()).includes('Recipients'));
+    await ui(function () {
+      const mode = this.querySelector('.dialog select');
+      mode.value = 'files';
+      mode.dispatchEvent(new Event('change'));
+      const files = new DataTransfer();
+      for (const name of ['one.txt', 'two.txt']) files.items.add(new File([`File ${name}`], name));
+      this.querySelector('.dialog input[type=file]').files = files.files;
+    });
+    await click('Apply');
+    const done = await until('files result', async () => { const t = await dialog(); return /Files encrypted|Not all files|Could not|Nothing/.test(t) && t; });
+    const saved = await until('encrypted downloads', async () => ['one.txt.pgp', 'two.txt.pgp'].every((n) => readdirSync(downloads).includes(n) && readFileSync(join(downloads, n)).length > 0));
+    const file = await openpgp.decrypt({
+      message: await openpgp.readMessage({ binaryMessage: readFileSync(join(downloads, 'two.txt.pgp')) }),
+      decryptionKeys: await openpgp.readPrivateKey({ armoredKey: bob.privateKey }),
+    });
+    check('encrypts several files the recipient can open', saved && file.data === 'File two.txt', done);
+    await click('OK');
+  }
+
   await go(`moz-extension://${info.host}/options.html`);
   await until('services', ticked);
   await tick('icloud');
@@ -273,6 +392,7 @@ try {
   await go('https://www.icloud.com/mail/plain');
   await sleep(500);
   check('nothing runs on iCloud any more', (await button()) === null);
+  }
 } catch (err) { failed++; console.log('FAIL', err.message); }
 clearTimeout(timeout);
 await Promise.race([cmd('Marionette:Quit', { flags: ['eForceQuit'] }).catch(() => {}), sleep(3000)]);

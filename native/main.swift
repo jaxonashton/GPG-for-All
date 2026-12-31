@@ -10,7 +10,7 @@ app.setActivationPolicy(.regular)
 app.activate(ignoringOtherApps: true)
 
 let alert = NSAlert()
-alert.messageText = "GPGmail is installed"
+alert.messageText = "GPG for All is installed"
 alert.informativeText = """
 Turn it on in Safari > Settings > Extensions.
 

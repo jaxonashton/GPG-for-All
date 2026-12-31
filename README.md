@@ -1,21 +1,21 @@
 <p align="center">
-  <a href="https://jfmedia.app/gpg-for-gmail/"><img src="https://jfmedia.app/gpg-for-gmail/img/icon.png" alt="GPG for Gmail icon" width="128" height="128"></a>
+  <a href="https://jfmedia.app/gpg-for-gmail/"><img src="https://jfmedia.app/gpg-for-gmail/img/icon.png" alt="GPG for All icon" width="128" height="128"></a>
 </p>
 
-<h1 align="center">GPG for Gmail</h1>
+<h1 align="center">GPG for All</h1>
 
 <p align="center">
-  Browser extension for Chrome, Firefox and Safari that decrypts PGP-encrypted messages in Gmail, iCloud Mail, Outlook and Yahoo Mail.<br>
+  Browser extension for Chrome, Firefox and Safari that encrypts and signs email in Gmail, and reads PGP email in Gmail, iCloud Mail, Outlook and Yahoo Mail.<br>
   <a href="https://jfmedia.app/gpg-for-gmail/">Website</a> ·
-  <a href="https://github.com/jaxonashton/GPG-for-Gmail/releases/latest">Download for Safari</a> ·
+  <a href="https://github.com/jaxonashton/GPG-for-All/releases/latest">Download for Safari</a> ·
   <a href="https://chromewebstore.google.com/detail/gpg-for-gmail/bjifnfneiohpgcjndhiomgjehfpllfhn">Add to Chrome</a> ·
   <a href="https://addons.mozilla.org/addon/gpg-for-gmail/">Add to Firefox</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 <p align="center">
-  <a href="COPYING.LESSER"><img src="https://img.shields.io/github/license/jaxonashton/GPG-for-Gmail" alt="License"></a>
-  <a href="https://github.com/jaxonashton/GPG-for-Gmail/releases/latest"><img src="https://img.shields.io/github/v/release/jaxonashton/GPG-for-Gmail" alt="Latest release"></a>
+  <a href="COPYING.LESSER"><img src="https://img.shields.io/github/license/jaxonashton/GPG-for-All" alt="License"></a>
+  <a href="https://github.com/jaxonashton/GPG-for-All/releases/latest"><img src="https://img.shields.io/github/v/release/jaxonashton/GPG-for-All" alt="Latest release"></a>
   <a href="https://chromewebstore.google.com/detail/gpg-for-gmail/bjifnfneiohpgcjndhiomgjehfpllfhn"><img src="https://img.shields.io/chrome-web-store/v/bjifnfneiohpgcjndhiomgjehfpllfhn" alt="Chrome Web Store version"></a>
   <a href="https://addons.mozilla.org/addon/gpg-for-gmail/"><img src="https://img.shields.io/amo/v/gpg-for-gmail?label=firefox%20add-on" alt="Firefox Add-ons version"></a>
   <img src="https://img.shields.io/badge/Safari-beta-orange?logo=safari&amp;logoColor=white" alt="Safari: beta">
@@ -24,59 +24,76 @@
 
 > **This is an updated fork for Safari, Chrome and Firefox.** It is based on [kfatehi/GPG-For-Gmail.safariextension](https://github.com/kfatehi/GPG-For-Gmail.safariextension) by Keyvan Fatehi (2015). That version used Safari's legacy `.safariextension` format, which stopped working in Safari 12. This fork rewrites it as a modern Safari Web Extension and can be built without Xcode. The original files are kept unchanged in [legacy/](legacy/).
 
-**Status:** public release for Chrome and Firefox, public beta for Safari. Outlook, Yahoo Mail and reading PGP/MIME email are new in 2.2.0.
+**Status:** public release for Chrome and Firefox, public beta for Safari. Writing encrypted email, creating a key, finding public keys and signature checks are new in 3.0.0. In Chrome and Firefox it arrives when their stores approve the update.
 
 **Tested on:** Safari 27.2 on macOS 27.2 (Apple silicon), and on live Gmail in Chrome 159 and Firefox 162.
 
 ## What it does
 
-Open an email in Gmail, iCloud Mail, Outlook or Yahoo Mail and click the blue **Decrypt** button in the bottom-right corner. GPG for Gmail finds every `-----BEGIN PGP MESSAGE-----` block on the page and replaces it with the plaintext. The rest of the email stays as it is.
+Open an encrypted email in Gmail, iCloud Mail, Outlook or Yahoo Mail and click the blue **Decrypt** button in the bottom-right corner. The button appears only when there is something to open or check. GPG for All finds every `-----BEGIN PGP MESSAGE-----` block on the page and replaces it with the plaintext. The rest of the email stays as it is.
 
 - **Your private key never touches the email page.** It lives in the extension's background script. The page sends ciphertext in and gets plaintext back.
 - **Decrypted text is always shown as plain text, never as HTML.** A message can't run scripts inside your email.
 - **It doesn't rely on Gmail's internal class names.** It finds messages by their PGP markers, so Gmail redesigns shouldn't break it.
 
-Gmail is on when you install it. To use iCloud Mail, Outlook (Outlook.com, Hotmail and Microsoft 365) or Yahoo Mail, tick it on the welcome page or in the settings.
+In Chrome and Firefox, Gmail is on when you install it; in Safari, tick it too. To use iCloud Mail, Outlook.com (also Hotmail and Live), Microsoft 365 or Yahoo Mail, tick it on the welcome page or in the settings.
 
-It only decrypts. It can't encrypt or sign.
+## Encrypt and sign
+
+This works in Gmail. Write your message, then click **Encrypt / Sign** under it. Choose **Encrypt and sign**, **Encrypt only** or **Sign only**, check the recipients, and your text is replaced with the protected version.
+
+- **Recipients need a public key saved first.** Add or find one in the settings.
+- **Your own key is always included,** so you can read the copy in your Sent folder.
+- **The subject can be hidden.** It moves inside the encrypted text. Replies keep their subject.
+- **Files:** choose **Encrypt files**, then attach the `.pgp` copies saved to your Downloads folder.
+- **Gmail saves drafts as you type,** so anything typed before you click the button has already reached Google. For sensitive messages, write elsewhere and paste it in just before.
+- It writes inline PGP, not PGP/MIME. Sender, recipients and date stay visible, including key IDs for Bcc recipients.
+
+## Keys
+
+- **Create a key** in the settings if you don't have one, then save its backup files: the key, still locked by your passphrase, and a revocation certificate.
+- **Find someone's public key** by email address. The extension asks the address's own domain (Web Key Directory), then keys.openpgp.org, and only when you ask.
+- **Publish your public key** to keys.openpgp.org, if you want people to find it. This is hard to take back.
+- **Check signatures.** When you decrypt, it says who signed the message, or that nobody did. A signed message that isn't encrypted has a **Check signature** button.
+- **Back up and sync.** Save your settings and keys to a password-locked file. In Chrome and Firefox you can also sync your email services and saved public keys through your browser account. Your private key and passphrase are never synced.
 
 ## Read PGP/MIME email
 
 Some mail programs send encrypted email as PGP/MIME: the message arrives nearly empty, with the real email (subject, body and attachments) sealed inside an attachment called `encrypted.asc`.
 
-- **In Gmail,** click **Decrypt**. GPG for Gmail fetches that attachment, decrypts it and shows the subject, sender, body and attachments in its own window. Each attachment has a Save button.
+- **In Gmail,** click **Decrypt**. GPG for All fetches that attachment, decrypts it and shows the subject, sender, body and attachments in its own window. Each attachment has a Save button.
 - **In iCloud Mail, Outlook and Yahoo Mail,** download `encrypted.asc` from the email, then click **Decrypt** and choose the downloaded file.
 
-The body is always shown as plain text. The From line comes from whoever wrote the message, so it doesn't prove who sent it, and signatures aren't checked. It can read PGP/MIME but can't send it.
+The body is always shown as plain text. The From line comes from whoever wrote the message, so check the signature result to see who signed it. It can read PGP/MIME but can't send it.
 
 ## Download
 
 ### Chrome
 
-[Add GPG for Gmail to Chrome](https://chromewebstore.google.com/detail/gpg-for-gmail/bjifnfneiohpgcjndhiomgjehfpllfhn) from the Chrome Web Store, then [add your key](#add-your-key). It needs Chrome 120 or later. Chrome installs updates for you.
+[Add GPG for All to Chrome](https://chromewebstore.google.com/detail/gpg-for-gmail/bjifnfneiohpgcjndhiomgjehfpllfhn) from the Chrome Web Store, then [add your key](#add-your-key). It needs Chrome 120 or later. Chrome installs updates for you.
 
-To install without the store, get **GPG-for-Gmail-chromium-2.2.0.dmg** from the latest release. Drag the folder to Applications, open `chrome://extensions`, turn on **Developer mode** and click **Load unpacked**. This copy never updates itself.
+To install without the store, get **GPG-for-All-chromium-3.0.0.dmg** from the latest release. Drag the folder to Applications, open `chrome://extensions`, turn on **Developer mode** and click **Load unpacked**. This copy never updates itself.
 
 Edge, Brave and other Chromium browsers can usually install from the same page, but it hasn't been tested in them.
 
 ### Safari
 
-Get **GPGmail-2.2.0.dmg** from the [latest release](https://github.com/jaxonashton/GPG-for-Gmail/releases/latest). Runs on Apple silicon.
+Get **GPG-for-All-3.0.0.dmg** from the [latest release](https://github.com/jaxonashton/GPG-for-All/releases/latest). Runs on Apple silicon.
 
-1. Open the disk image and drag **GPGmail.app** into your **Applications** folder. (The release also has a zip, if you prefer.)
-2. GPGmail isn't signed with an Apple Developer ID, so macOS blocks it the first time. Use either way to allow it:
-   - **Settings:** double-click GPGmail.app and close the warning. Then open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to the GPGmail message.
+1. Open the disk image and drag **GPG for All.app** into your **Applications** folder. (The release also has a zip, if you prefer.) If you have the older **GPGmail.app**, quit it and move it to the Trash; your saved key carries over.
+2. GPG for All isn't signed with an Apple Developer ID, so macOS blocks it the first time. Use either way to allow it:
+   - **Settings:** double-click GPG for All.app and close the warning. Then open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to the GPG for All message.
    - **Terminal:** run this once, then open the app normally:
      ```bash
-     xattr -dr com.apple.quarantine /Applications/GPGmail.app
+     xattr -dr com.apple.quarantine "/Applications/GPG for All.app"
      ```
-3. Open GPGmail.app once so Safari finds the extension, then follow [Turn it on in Safari](#turn-it-on-in-safari).
+3. Open GPG for All.app once so Safari finds the extension, then follow [Turn it on in Safari](#turn-it-on-in-safari).
 
 The Safari version checks GitHub once a day for a newer release. It sends nothing about you.
 
 ### Firefox
 
-[Add GPG for Gmail to Firefox](https://addons.mozilla.org/addon/gpg-for-gmail/) from Firefox Add-ons, then [add your key](#add-your-key). It needs Firefox 140 or later. Firefox installs updates for you.
+[Add GPG for All to Firefox](https://addons.mozilla.org/addon/gpg-for-gmail/) from Firefox Add-ons, then [add your key](#add-your-key). It needs Firefox 140 or later. Firefox installs updates for you.
 
 Prefer to build it yourself? See the next sections.
 
@@ -89,7 +106,7 @@ npm install
 npm run safari
 ```
 
-This bundles the extension, compiles the small Swift app that carries it, signs it ad-hoc (no Apple account needed), installs it to `~/Applications/GPGmail.app`, and registers it with Safari. The build script is [scripts/build-safari-clt.sh](scripts/build-safari-clt.sh).
+This bundles the extension, compiles the small Swift app that carries it, signs it ad-hoc (no Apple account needed), installs it to `~/Applications/GPG for All.app`, and registers it with Safari. The build script is [scripts/build-safari-clt.sh](scripts/build-safari-clt.sh).
 
 If you have Xcode, `npm run safari:xcode` builds the same thing the official way with Apple's converter.
 
@@ -97,9 +114,9 @@ If you have Xcode, `npm run safari:xcode` builds the same thing the official way
 
 1. Safari doesn't load unsigned extensions by default. In Safari, open **Settings → Advanced** and turn on **Show features for web developers**.
 2. Open **Settings → Developer** and turn on **Allow unsigned extensions**. Safari turns this off every time it quits, so repeat this step after each restart.
-3. In **Settings → Extensions**, tick **GPGmail**, then allow it on each email site you use, such as `mail.google.com` or `www.icloud.com`.
+3. In **Settings → Extensions**, tick **GPG for All**, then allow it on each email site you use, such as `mail.google.com` or `www.icloud.com`. Ticking a service under **Email services** asks for its sites; choose **Always Allow**.
 
-If GPGmail doesn't appear in the list, open GPGmail.app once (from Applications if you downloaded it, or `~/Applications` if you built it), then look again.
+If GPG for All doesn't appear in the list, open GPG for All.app once (from Applications if you downloaded it, or `~/Applications` if you built it), then look again.
 
 ## Build it for Chrome
 
@@ -114,9 +131,9 @@ npm run chromium
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. Click **Load unpacked** and choose the `build/chromium` folder.
-3. Reload Gmail. The GPG for Gmail toolbar button opens its settings, where you add your key.
+3. Reload Gmail. The GPG for All toolbar button opens its settings, where you add your key.
 
-After changing code, run `npm run chromium` again, then click the reload arrow on GPG for Gmail's card in `chrome://extensions`. The same build also makes `build/GPG-for-Gmail-chromium-<version>.zip` for sharing.
+After changing code, run `npm run chromium` again, then click the reload arrow on GPG for All's card in `chrome://extensions`. The same build also makes `build/GPG-for-All-chromium-<version>.zip` for sharing.
 
 If you don't save your passphrase, the Chrome version keeps your key unlocked in memory until an hour passes without use or you quit the browser. It doesn't check GitHub for updates.
 
@@ -131,7 +148,7 @@ npm run firefox
 
 1. Open `about:debugging#/runtime/this-firefox`.
 2. Click **Load Temporary Add-on** and choose `manifest.json` in the `build/firefox` folder.
-3. Reload Gmail. The GPG for Gmail toolbar button opens its settings, where you add your key.
+3. Reload Gmail. The GPG for All toolbar button opens its settings, where you add your key.
 
 Firefox removes temporary add-ons when it quits, so load it again after a restart. Like the Chromium build, it keeps your key unlocked in memory for up to an hour without use, and doesn't check GitHub for updates.
 
@@ -139,7 +156,7 @@ Firefox removes temporary add-ons when it quits, so load it again after a restar
 
 ## Add your key
 
-Go to **Safari → Settings → Extensions → GPGmail → Settings** (or click the toolbar button in Chromium browsers and Firefox) and paste your armored private key. You can copy it with:
+Go to **Safari → Settings → Extensions → GPG for All → Settings** (or click the toolbar button in Chromium browsers and Firefox) and create a key, or paste your armored private key. You can copy an existing one with:
 
 ```bash
 gpg --export-secret-key -a "Your Name" | pbcopy
@@ -147,7 +164,7 @@ gpg --export-secret-key -a "Your Name" | pbcopy
 
 `pbcopy` is for a Mac. On Windows or Linux, leave off `| pbcopy` and copy the output.
 
-Saving the passphrase is optional. If you don't save it, GPG for Gmail asks for it the first time you decrypt and keeps it only in memory.
+Saving the passphrase is optional, and a saved one is stored unencrypted. If you don't save it, GPG for All asks for it the first time you decrypt and keeps it only in memory.
 
 ## Changes from the original
 
@@ -163,17 +180,17 @@ Saving the passphrase is optional. If you don't save it, GPG for Gmail asks for 
 ## Development
 
 ```bash
-npm test        # decryption tests with a throwaway key
+npm test        # unit tests with throwaway keys
 npm run qa      # the automated checks to run before a release
 npm run watch   # rebuild extension/dist on every change
 npm run build   # build once
 ```
 
-To make a release zip (Apple silicon), run `sh scripts/build-safari-clt.sh --zip`. It writes `build/GPGmail-<version>.zip`.
+To make a release zip (Apple silicon), run `sh scripts/build-safari-clt.sh --zip`. It writes `build/GPG-for-All-<version>.zip`.
 
 Pushing a version tag such as `v2.1.0` builds the Safari and Chrome downloads and attaches them to a draft release. Before publishing it, pass both parts of [QA.md](QA.md).
 
-Unfinished features are switched off in normal builds. To test them, run `npm run safari:preview`, `npm run chromium:preview` or `npm run firefox:preview`.
+`npm run safari:preview` installs a second copy, **GPG for All test**, with its own saved key, so you can try changes without touching your real one.
 
 After changing code, run `npm run safari` again to update the app, then reload the extension in Safari.
 
@@ -215,7 +232,7 @@ The original 2015 code in [legacy/](legacy/) is by Keyvan Fatehi and was publish
 
 ## Report a problem
 
-[Open an issue](https://github.com/jaxonashton/GPG-for-Gmail/issues/new/choose) to report a bug or suggest a feature. Issues are public, so never post a private key, passphrase or decrypted email. For anything private, including security problems, use the [contact page](https://jfmedia.app/contact/). See also the [privacy policy](https://jfmedia.app/privacy/).
+[Open an issue](https://github.com/jaxonashton/GPG-for-All/issues/new/choose) to report a bug or suggest a feature. Issues are public, so never post a private key, passphrase or decrypted email. For anything private, including security problems, use the [contact page](https://jfmedia.app/contact/). See also the [privacy policy](https://jfmedia.app/privacy/).
 
 ## Trademarks
 
