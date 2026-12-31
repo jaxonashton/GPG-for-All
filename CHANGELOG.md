@@ -8,6 +8,8 @@ This file and the [changelog page](https://jaxonashton.github.io/apps/gpg-for-gm
 
 ## Unreleased
 
+## 3.0.0 - 2026-12-31
+
 ### New
 
 - Encrypt and sign email from Gmail's compose window, with the subject hidden if you like.
