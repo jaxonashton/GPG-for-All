@@ -24,7 +24,7 @@
 
 > **This is an updated fork for Safari, Chrome and Firefox.** It is based on [kfatehi/GPG-For-Gmail.safariextension](https://github.com/kfatehi/GPG-For-Gmail.safariextension) by Keyvan Fatehi (2015). That version used Safari's legacy `.safariextension` format, which stopped working in Safari 12. This fork rewrites it as a modern Safari Web Extension and can be built without Xcode. The original files are kept unchanged in [legacy/](legacy/).
 
-**Status:** public release for Chrome and Firefox, public beta for Safari. Writing encrypted email, creating a key, finding public keys and signature checks are new in 3.0.0. In Chrome and Firefox it arrives when their stores approve the update.
+**Status:** public release for Chrome and Firefox, public beta for Safari. Writing encrypted email, creating a key, finding public keys and signature checks are new in 3.0.0, now out for Chrome, Firefox and Safari.
 
 **Tested on:** Safari 27.2 on macOS 27.2 (Apple silicon), and on live Gmail in Chrome 159 and Firefox 162.
 
